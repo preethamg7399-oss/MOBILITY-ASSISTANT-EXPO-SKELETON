@@ -2,6 +2,7 @@ import os
 from flask import Flask, render_template, jsonify, request
 from flask_login import current_user
 from sqlalchemy import inspect, text
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import config_by_name
 from app.extensions import db, login_manager, csrf
 from app.models import User, Notification
@@ -13,6 +14,8 @@ def create_app(config_name: str | None = None) -> Flask:
     env_name = config_name or os.environ.get("FLASK_ENV", "development")
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_by_name.get(env_name, config_by_name["development"]))
+    if not app.config.get("TESTING", False):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -85,7 +88,8 @@ def _ensure_device_bluetooth_columns() -> None:
     if "bluetooth_device_id" not in existing:
         statements.append("ALTER TABLE devices ADD COLUMN bluetooth_device_id VARCHAR(120)")
     if "bluetooth_connected_at" not in existing:
-        statements.append("ALTER TABLE devices ADD COLUMN bluetooth_connected_at DATETIME")
+        dt_type = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
+        statements.append(f"ALTER TABLE devices ADD COLUMN bluetooth_connected_at {dt_type}")
 
     if statements:
         for stmt in statements:

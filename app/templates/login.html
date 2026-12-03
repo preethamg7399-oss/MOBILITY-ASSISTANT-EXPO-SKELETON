@@ -10,18 +10,19 @@
         <div class="med-card p-4 p-md-5 shadow-lg">
           <div class="text-center mb-4">
             <a href="{{ url_for('auth.landing') }}" class="text-decoration-none">
-              <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="52" height="52" class="mb-2">
+              <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="52" height="52"
+                class="mb-2">
               <h4 class="fw-bold text-navy mb-0">MOBILITY ASSISTANT</h4>
               <div class="small text-teal fw-semibold">AUTO EXPO CALLETON</div>
             </a>
           </div>
 
           {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-              {% for category, message in messages %}
-              <div class="alert alert-{{ category }} py-2 small">{{ message }}</div>
-              {% endfor %}
-            {% endif %}
+          {% if messages %}
+          {% for category, message in messages %}
+          <div class="alert alert-{{ category }} py-2 small">{{ message }}</div>
+          {% endfor %}
+          {% endif %}
           {% endwith %}
 
           <form method="POST" novalidate>
@@ -36,7 +37,8 @@
               <label class="form-label fw-semibold small" for="loginPassword">Password</label>
               <div class="input-group">
                 {{ form.password(class="form-control", id="loginPassword", placeholder="Enter password") }}
-                <button class="btn btn-outline-secondary" type="button" data-toggle-password="loginPassword" aria-label="Show or hide password">
+                <button class="btn btn-outline-secondary" type="button" data-toggle-password="loginPassword"
+                  aria-label="Show or hide password">
                   <i class="fa-regular fa-eye"></i>
                 </button>
               </div>
@@ -48,7 +50,8 @@
                 {{ form.remember_me(class="form-check-input", id="rememberMe") }}
                 <label class="form-check-label small" for="rememberMe">Remember me</label>
               </div>
-              <a href="{{ url_for('auth.forgot_password') }}" class="small text-decoration-none text-teal fw-semibold">Forgot password?</a>
+              <a href="{{ url_for('auth.forgot_password') }}"
+                class="small text-decoration-none text-teal fw-semibold">Forgot password?</a>
             </div>
 
             <button type="submit" class="btn btn-navy w-100 py-2 fw-semibold">
@@ -57,16 +60,18 @@
           </form>
 
           <div class="text-center mt-4 small text-muted">
-            Don't have an account? <a href="{{ url_for('auth.register') }}" class="text-teal fw-semibold text-decoration-none">Register here</a>
+            Don't have an account? <a href="{{ url_for('auth.register') }}"
+              class="text-teal fw-semibold text-decoration-none">Register here</a>
           </div>
 
           <hr class="my-4">
-          <div class="bg-light rounded-3 p-3 small">
-            <div class="fw-semibold text-navy mb-1"><i class="fa-solid fa-flask me-1 text-teal"></i> Demo Evaluation Accounts</div>
-            <div class="text-muted">Patient: <code>patient@calleton.demo</code> / <code>Patient@123</code></div>
+          <details class="bg-light rounded-3 p-3 small">
+            <summary class="fw-semibold text-navy" style="cursor:pointer;"><i
+                class="fa-solid fa-key me-1 text-teal"></i> Demo Login Credentials</summary>
+            <div class="text-muted mt-2">Patient: <code>patient@calleton.demo</code> / <code>Patient@123</code></div>
             <div class="text-muted">Caregiver: <code>caregiver@calleton.demo</code> / <code>Caregiver@123</code></div>
             <div class="text-muted">Admin: <code>admin@calleton.demo</code> / <code>Admin@123</code></div>
-          </div>
+          </details>
         </div>
       </div>
     </div>

@@ -48,7 +48,8 @@ def test_device_dashboard_has_no_motor_activation_and_has_bluetooth(client, samp
     res = client.get("/devices")
     assert res.status_code == 200
     html = res.get_data(as_text=True)
-    assert "Monitoring &amp; Information Only" in html
-    assert "18-Sensor Prototype Architecture" in html
-    assert "Connect via Bluetooth (ESP32 BLE)" in html
+    assert "Monitoring Only" in html
+    assert "18-Sensor Prototype Architecture" not in html
+    assert "Joint Angles &amp; Waist Orientation" in html
+    assert "Connect via Bluetooth" in html
     assert "bluetooth.js" in html

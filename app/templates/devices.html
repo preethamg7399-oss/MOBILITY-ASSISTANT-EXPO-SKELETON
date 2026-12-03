@@ -1,30 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Exoskeleton Device – MOBILITY ASSISTANT{% endblock %}
-{% block page_heading %}Wearable Exoskeleton Device Dashboard{% endblock %}
-{% block page_subheading %}AUTO EXPO CALLETON EXOSKELETON – Monitoring &amp; ESP32 Architecture{% endblock %}
+{% block page_heading %}Exoskeleton Device{% endblock %}
+{% block page_subheading %}AUTO EXPO CALLETON EXOSKELETON – Bluetooth Connection &amp; Monitoring{% endblock %}
 
 {% block content %}
 <div class="alert alert-warning border-warning d-flex align-items-center gap-2 mb-4 small">
   <i class="fa-solid fa-triangle-exclamation fs-5"></i>
   <div>
-    <strong>Monitoring &amp; Information Only (Hardware Safety Policy):</strong> This website never sends motor-activation commands to human-worn actuators. Motor safety, torque limits, joint limits, and emergency stops operate exclusively on the physical ESP32 embedded controller.
+    <strong>Monitoring Only:</strong> This website displays device status and joint angles only. Motor safety and actuator controls remain strictly on the physical exoskeleton controller.
   </div>
 </div>
 
 {% if not device %}
 <div class="med-card p-4 text-center">
   <h6 class="fw-bold text-navy">No Exoskeleton Device Linked</h6>
-  <p class="small text-muted mb-0">An administrator can register and assign an ESP32 exoskeleton unit (e.g., <code>EXO-001</code>) in the Admin Console.</p>
+  <p class="small text-muted mb-0">Ask an administrator to link your exoskeleton unit in the Admin Console.</p>
 </div>
 {% else %}
 
-<div class="row g-4 mb-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}">
+<div class="row g-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}">
   <div class="col-lg-5">
     <div class="med-card p-4 h-100 text-center">
-      <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Exoskeleton Hardware Schematic" class="img-fluid mb-3" style="max-height:330px;">
+      <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Exoskeleton Schematic" class="img-fluid mb-3" style="max-height:330px;">
       <div class="small text-muted">
-        Covers waist, bilateral hips, thighs, knees, lower legs, and foot supports.<br>
-        <strong>4 Active Actuators:</strong> Left/Right Hip, Left/Right Knee &middot; <strong>Ankles:</strong> Passive.
+        Covers waist, hips, thighs, knees, lower legs, and foot supports.<br>
+        <strong>4 Active Actuators:</strong> Left/Right Hip &amp; Knee &middot; <strong>Ankles:</strong> Passive.
       </div>
     </div>
   </div>
@@ -34,28 +34,19 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h5 class="fw-bold text-navy mb-0">{{ device.name }}</h5>
-          <div class="small text-muted">Device ID: <code>{{ device.device_uid }}</code> &middot; Controller: ESP32 ({{ device.firmware_version }})</div>
+          <div class="small text-muted">Device ID: <code>{{ device.device_uid }}</code></div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge {% if device.connection_status == 'online' %}badge-live{% else %}badge-sim{% endif %} px-3 py-2">
-            {% if device.connection_status == 'online' and device.connection_type == 'bluetooth' %}
-              Live Bluetooth LE Connected
-            {% elif device.connection_status == 'online' %}
-              Live ESP32 Online ({{ device.connection_type|upper }})
-            {% elif device.connection_status == 'offline' %}
-              Disconnected
-            {% else %}
-              Simulated Demo Mode
-            {% endif %}
-          </span>
-          <form method="POST">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="action" value="simulate_sync">
-            <button type="submit" class="btn btn-outline-primary btn-sm">
-              <i class="fa-solid fa-rotate me-1"></i>Refresh Simulated Sync
-            </button>
-          </form>
-        </div>
+        <span id="bleConnStateBadge" class="badge {% if device.connection_status == 'online' %}badge-live{% elif device.connection_status == 'offline' %}bg-secondary{% else %}badge-sim{% endif %} px-3 py-2">
+          {% if device.connection_status == 'online' and device.connection_type == 'bluetooth' %}
+            Bluetooth Connected
+          {% elif device.connection_status == 'online' %}
+            Device Online
+          {% elif device.connection_status == 'offline' %}
+            Not Connected
+          {% else %}
+            Sample Demo Data
+          {% endif %}
+        </span>
       </div>
 
       <div class="row g-3 small mb-3">
@@ -70,66 +61,38 @@
           <div class="p-3 bg-light rounded-3">
             <div class="text-muted">Motor Status</div>
             <div class="fw-bold text-navy">{{ device.motor_status }}</div>
-            <div class="text-muted">No Remote Actuation</div>
           </div>
         </div>
         <div class="col-md-4">
           <div class="p-3 bg-light rounded-3">
-            <div class="text-muted">Last Synchronization</div>
+            <div class="text-muted">Last Sync</div>
             <div class="fw-bold text-navy">{{ device.last_sync_at.strftime('%H:%M:%S UTC') if device.last_sync_at else 'Never' }}</div>
-            <div class="text-muted">{{ device.sensor_status }}</div>
           </div>
         </div>
       </div>
 
-      <!-- BLUETOOTH LE DEVICE CONNECTION PANEL -->
+      <!-- BLUETOOTH CONNECTION -->
       <div class="border rounded-3 p-3 bg-light">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div class="fw-bold text-navy small">
-            <i class="fa-brands fa-bluetooth-b text-primary me-1"></i> Bluetooth LE (Web Bluetooth) Connection
+            <i class="fa-brands fa-bluetooth-b text-primary me-1"></i> Bluetooth Connection
           </div>
-          <span id="bleSupportStatus" class="badge bg-secondary">Checking Browser Support...</span>
+          <span id="bleSupportStatus" class="badge bg-secondary">Checking...</span>
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <button type="button" id="bleConnectBtn" class="btn btn-navy btn-sm">
-            <i class="fa-brands fa-bluetooth me-1"></i>Connect via Bluetooth (ESP32 BLE)
+            <i class="fa-brands fa-bluetooth me-1"></i>Connect via Bluetooth
           </button>
           <button type="button" id="bleDisconnectBtn" class="btn btn-outline-danger btn-sm" {% if device.connection_type != 'bluetooth' %}disabled{% endif %}>
             Disconnect
           </button>
-          <button type="button" id="bleSimConnectBtn" class="btn btn-outline-teal btn-sm border">
-            <i class="fa-solid fa-flask me-1"></i>Test Simulated Bluetooth
-          </button>
         </div>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small mb-2">
-          <div class="form-check mb-0">
-            <input class="form-check-input" type="checkbox" id="bleScanAllCheck">
-            <label class="form-check-label text-muted" for="bleScanAllCheck">
-              Scan all nearby BLE devices (unchecked filters for EXO / CALLETON / ESP32 / MOBILITY)
-            </label>
-          </div>
-          <div>
-            <span id="bleConnStateBadge" class="badge {% if device.connection_type == 'bluetooth' and device.connection_status == 'online' %}badge-live{% elif device.connection_type == 'bluetooth' %}badge-sim{% else %}bg-secondary{% endif %}">
-              {% if device.connection_type == 'bluetooth' and device.connection_status == 'online' %}
-                Bluetooth LE Connected (Live)
-              {% elif device.connection_type == 'bluetooth' %}
-                Bluetooth Connected (Simulated Demo)
-              {% else %}
-                Bluetooth Not Connected
-              {% endif %}
-            </span>
-          </div>
+        <div class="small text-muted">
+          <strong>Paired Device:</strong> <span id="blePairedDeviceLabel">{{ device.bluetooth_device_name or 'No device paired' }}</span>
         </div>
-
-        <div class="small text-muted mb-1">
-          <strong>Paired BLE Device:</strong>
-          <span id="blePairedDeviceLabel">{{ device.bluetooth_device_name or 'Not Paired' }}</span>
-        </div>
-        <div id="bleEventLog" class="bg-white border rounded-2 p-2 small text-muted" style="max-height:92px;overflow-y:auto;font-family:monospace;font-size:0.75rem;">
-          <div>Ready for Bluetooth LE pairing or Wi-Fi REST telemetry.</div>
-        </div>
+        <div id="bleStatusMessage" class="small text-muted mt-1">Click "Connect via Bluetooth" to pair with your exoskeleton.</div>
       </div>
     </div>
 
@@ -137,7 +100,7 @@
     <div class="med-card p-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold text-navy mb-0">Joint Angles &amp; Waist Orientation</h6>
-        {% if device.is_simulated_mode %}<span class="badge badge-sim">Simulated Data</span>{% endif %}
+        {% if device.is_simulated_mode %}<span class="badge badge-sim">Sample Data</span>{% endif %}
       </div>
       <div class="row g-3 text-center">
         {% set joints = [
@@ -158,79 +121,6 @@
         </div>
         {% endfor %}
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- 18-SENSOR ARCHITECTURE INVENTORY -->
-<div class="med-card p-4 mb-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-microchip text-teal me-2"></i>18-Sensor Prototype Architecture &amp; Latest Readings</h6>
-    <span class="badge bg-light text-navy border">18 Mapped Channels</span>
-  </div>
-  <div class="table-responsive">
-    <table class="table table-sm table-hover align-middle small mb-0">
-      <thead class="table-light">
-        <tr>
-          <th>#</th>
-          <th>Sensor Group</th>
-          <th>Sensor Name</th>
-          <th>Latest Value</th>
-          <th>Physical Scope / Limitation</th>
-          <th>Mode</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for s in sensor_inventory %}
-        {% set reading = snapshot.get(s.reading_type) %}
-        <tr>
-          <td>{{ s.index }}</td>
-          <td class="text-muted">{{ s.group }}</td>
-          <td class="fw-semibold text-navy">{{ s.name }}</td>
-          <td class="fw-bold">
-            {% if reading %}{{ reading.value }} {{ reading.unit }}{% else %}Awaiting Sync{% endif %}
-          </td>
-          <td class="text-muted">{{ s.measures }}</td>
-          <td>
-            {% if reading %}
-            <span class="badge {% if reading.is_simulated %}badge-sim{% else %}badge-live{% endif %}">
-              {{ 'Simulated' if reading.is_simulated else 'ESP32 Live' }}
-            </span>
-            {% else %}-{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<!-- ESP32 WI-FI & BLUETOOTH INTEGRATION CONTRACTS -->
-<div class="row g-4">
-  <div class="col-lg-6">
-    <div class="med-card p-4 h-100">
-      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-code text-teal me-2"></i>ESP32 Wi-Fi REST API Contract</h6>
-      <p class="small text-muted mb-2">Future ESP32 firmware posts JSON telemetry to <code>POST /api/esp32/telemetry</code> (or <code>POST /api/device-readings</code>) using headers <code>X-Device-ID: {{ device.device_uid }}</code> and <code>X-Device-Key: &lt;device_api_key&gt;</code>.</p>
-      <pre class="bg-dark text-light p-3 rounded-3 small mb-0"><code>{
-  "device_id": "{{ device.device_uid }}",
-  "patient_id": {{ device.patient_id or 1 }},
-  "reading_type": "left_knee_angle",
-  "value": 42.0,
-  "unit": "degrees",
-  "recorded_at": "2026-12-01T11:30:00"
-}</code></pre>
-    </div>
-  </div>
-  <div class="col-lg-6">
-    <div class="med-card p-4 h-100">
-      <h6 class="fw-bold text-navy mb-2"><i class="fa-brands fa-bluetooth-b text-primary me-2"></i>ESP32 Bluetooth LE (BLE GATT) Contract</h6>
-      <p class="small text-muted mb-2">Advertise BLE name starting with <code>EXO</code>, <code>CALLETON</code>, or <code>ESP32</code>. Expose read/notify monitoring services only (no motor-write characteristics):</p>
-      <ul class="small text-muted mb-2">
-        <li><strong>Telemetry Service:</strong> <code>6e400001-b5a3-f393-e0a9-e50e24dcca9e</code></li>
-        <li><strong>TX Notify Characteristic:</strong> <code>6e400003-b5a3-f393-e0a9-e50e24dcca9e</code></li>
-        <li><strong>Standard Services:</strong> Battery (<code>0x180F</code>), Heart Rate (<code>0x180D</code>)</li>
-      </ul>
-      <pre class="bg-dark text-light p-3 rounded-3 small mb-0"><code>{"readings":[{"reading_type":"left_knee_angle","value":42.0,"unit":"degrees"}]}</code></pre>
     </div>
   </div>
 </div>

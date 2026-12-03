@@ -1,12 +1,10 @@
 document.addEventListener("DOMContentLoaded", () => {
   const connectBtn = document.getElementById("bleConnectBtn");
   const disconnectBtn = document.getElementById("bleDisconnectBtn");
-  const simConnectBtn = document.getElementById("bleSimConnectBtn");
-  const scanAllCheck = document.getElementById("bleScanAllCheck");
   const supportBadge = document.getElementById("bleSupportStatus");
   const connBadge = document.getElementById("bleConnStateBadge");
   const deviceLabel = document.getElementById("blePairedDeviceLabel");
-  const logBox = document.getElementById("bleEventLog");
+  const statusMsg = document.getElementById("bleStatusMessage");
   const rootEl = document.getElementById("exoskeletonDeviceRoot");
 
   if (!rootEl) return;
@@ -17,31 +15,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let activeBleDevice = null;
   let activeGattServer = null;
-  let simActive = false;
 
-  const appendLog = (msg) => {
-    if (!logBox) return;
-    const ts = new Date().toLocaleTimeString();
-    const line = document.createElement("div");
-    line.textContent = `[${ts}] ${msg}`;
-    logBox.prepend(line);
-    while (logBox.children.length > 15) {
-      logBox.removeChild(logBox.lastChild);
-    }
+  const setStatusMessage = (msg) => {
+    if (statusMsg) statusMsg.textContent = msg;
   };
 
-  const setConnectedUI = (connected, labelText, isSimulated = false) => {
+  const setConnectedUI = (connected, labelText) => {
     if (disconnectBtn) disconnectBtn.disabled = !connected;
     if (connBadge) {
-      connBadge.className = "badge px-3 py-2 " + (connected ? (isSimulated ? "badge-sim" : "badge-live") : "bg-secondary");
-      connBadge.textContent = connected
-        ? isSimulated
-          ? "Bluetooth Connected (Simulated Demo)"
-          : "Bluetooth LE Connected (Live)"
-        : "Bluetooth Disconnected";
+      connBadge.className = "badge px-3 py-2 " + (connected ? "badge-live" : "bg-secondary");
+      connBadge.textContent = connected ? "Bluetooth Connected" : "Not Connected";
     }
     if (deviceLabel) {
-      deviceLabel.textContent = labelText || "Not Paired";
+      deviceLabel.textContent = labelText || "No device paired";
     }
   };
 
@@ -72,49 +58,35 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Browser Web Bluetooth support indicator
   if (supportBadge) {
     if (navigator.bluetooth) {
       supportBadge.className = "badge bg-success bg-opacity-10 text-success border border-success";
-      supportBadge.textContent = "Web Bluetooth Ready (Chrome / Edge)";
+      supportBadge.textContent = "Bluetooth Ready";
     } else {
       supportBadge.className = "badge bg-warning bg-opacity-10 text-warning border border-warning";
-      supportBadge.textContent = "Web Bluetooth Unavailable in This Browser (Use Chrome/Edge on localhost or HTTPS)";
+      supportBadge.textContent = "Use Chrome or Edge for Bluetooth";
     }
   }
 
-  // Real Web Bluetooth Connect
   if (connectBtn) {
     connectBtn.addEventListener("click", async () => {
       if (!navigator.bluetooth) {
-        appendLog("Web Bluetooth API is not supported in this browser. Open http://127.0.0.1:5000 in Chrome or Edge.");
+        setStatusMessage("Bluetooth pairing requires Google Chrome or Microsoft Edge.");
         return;
       }
       try {
-        appendLog("Scanning for ESP32 Exoskeleton BLE device...");
-        const scanAll = scanAllCheck && scanAllCheck.checked;
-        const options = scanAll
-          ? {
-              acceptAllDevices: true,
-              optionalServices: [EXO_SERVICE_UUID, "battery_service", "heart_rate"],
-            }
-          : {
-              filters: [
-                { namePrefix: "EXO" },
-                { namePrefix: "CALLETON" },
-                { namePrefix: "ESP32" },
-                { namePrefix: "MOBILITY" },
-              ],
-              optionalServices: [EXO_SERVICE_UUID, "battery_service", "heart_rate"],
-            };
+        setStatusMessage("Scanning for nearby exoskeleton Bluetooth devices...");
+        activeBleDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [EXO_SERVICE_UUID, "battery_service", "heart_rate"],
+        });
 
-        activeBleDevice = await navigator.bluetooth.requestDevice(options);
-        const bleName = activeBleDevice.name || "ESP32-BLE-Device";
+        const bleName = activeBleDevice.name || "Exoskeleton ESP32";
         const bleId = activeBleDevice.id || "ble-device";
 
         activeBleDevice.addEventListener("gattserverdisconnected", async () => {
-          appendLog(`Bluetooth device disconnected: ${bleName}`);
           setConnectedUI(false, "Disconnected");
+          setStatusMessage(`Disconnected from ${bleName}.`);
           try {
             await postJson("/api/device/bluetooth/status", {
               action: "disconnect",
@@ -125,9 +97,8 @@ document.addEventListener("DOMContentLoaded", () => {
           } catch (_) {}
         });
 
-        appendLog(`Connecting GATT server on ${bleName}...`);
+        setStatusMessage(`Connecting to ${bleName}...`);
         activeGattServer = await activeBleDevice.gatt.connect();
-        simActive = false;
 
         await postJson("/api/device/bluetooth/status", {
           action: "connect",
@@ -136,22 +107,18 @@ document.addEventListener("DOMContentLoaded", () => {
           bluetooth_device_id: bleId,
           is_simulated: false,
         });
-        setConnectedUI(true, `${bleName} (${bleId})`, false);
-        appendLog(`Connected via Bluetooth LE to ${bleName}. Monitoring-only mode active.`);
+        setConnectedUI(true, bleName);
+        setStatusMessage(`Connected to ${bleName} (monitoring only).`);
 
         const collected = [];
 
-        // 1. Optional Battery Service (0x180F)
         try {
           const batSvc = await activeGattServer.getPrimaryService("battery_service");
           const batChar = await batSvc.getCharacteristic("battery_level");
           const batVal = await batChar.readValue();
-          const pct = batVal.getUint8(0);
-          collected.push({ reading_type: "battery_percentage", value: pct, unit: "%" });
-          appendLog(`Read BLE Battery Level: ${pct}%`);
+          collected.push({ reading_type: "battery_percentage", value: batVal.getUint8(0), unit: "%" });
         } catch (_) {}
 
-        // 2. Optional Custom ESP32 Telemetry Service (Notify JSON)
         try {
           const exoSvc = await activeGattServer.getPrimaryService(EXO_SERVICE_UUID);
           const notifyChar = await exoSvc.getCharacteristic(EXO_NOTIFY_CHAR_UUID);
@@ -168,17 +135,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 readings,
               });
               updateLiveValuesUI(res.readings);
-              appendLog(`Received BLE telemetry (${readings.length} reading(s))`);
-            } catch (err) {
-              appendLog(`BLE telemetry parse error: ${err.message}`);
-            }
+            } catch (_) {}
           });
-          appendLog("Subscribed to ESP32 BLE Telemetry Notifications.");
-        } catch (_) {
-          appendLog("Connected to BLE device (custom telemetry UUID 6e400001... not advertised; ready for standard services).");
-        }
+        } catch (_) {}
 
-        // 3. Optional Standard Heart Rate Service (0x180D)
         try {
           const hrSvc = await activeGattServer.getPrimaryService("heart_rate");
           const hrChar = await hrSvc.getCharacteristic("heart_rate_measurement");
@@ -194,7 +154,6 @@ document.addEventListener("DOMContentLoaded", () => {
               readings: [{ reading_type: "ppg_heart_rate", value: bpm, unit: "BPM" }],
             });
             updateLiveValuesUI(res.readings);
-            appendLog(`BLE PPG Heart Rate: ${bpm} BPM`);
           });
         } catch (_) {}
 
@@ -208,66 +167,26 @@ document.addEventListener("DOMContentLoaded", () => {
           updateLiveValuesUI(res.readings);
         }
       } catch (err) {
-        appendLog(`Bluetooth connection cancelled or failed: ${err.message}`);
+        setStatusMessage(`Connection cancelled or failed: ${err.message}`);
       }
     });
   }
 
-  // Simulated Bluetooth Pairing Test (Demo Mode)
-  if (simConnectBtn) {
-    simConnectBtn.addEventListener("click", async () => {
-      try {
-        const simName = "ESP32-EXO-001-BLE (Demo)";
-        simActive = true;
-        await postJson("/api/device/bluetooth/status", {
-          action: "connect",
-          patient_id: patientId,
-          bluetooth_device_name: simName,
-          bluetooth_device_id: "SIM-BLE-001",
-          is_simulated: true,
-        });
-        const sampleReadings = [
-          { reading_type: "left_hip_angle", value: +(15 + Math.random() * 10).toFixed(1), unit: "degrees" },
-          { reading_type: "right_hip_angle", value: +(14 + Math.random() * 10).toFixed(1), unit: "degrees" },
-          { reading_type: "left_knee_angle", value: +(24 + Math.random() * 16).toFixed(1), unit: "degrees" },
-          { reading_type: "right_knee_angle", value: +(22 + Math.random() * 16).toFixed(1), unit: "degrees" },
-          { reading_type: "waist_imu_pitch", value: +(-1.5 + Math.random() * 3).toFixed(1), unit: "degrees" },
-          { reading_type: "battery_percentage", value: +(78 + Math.random() * 8).toFixed(1), unit: "%" },
-          { reading_type: "ppg_heart_rate", value: Math.round(74 + Math.random() * 8), unit: "BPM" },
-        ];
-        const res = await postJson("/api/device/bluetooth/telemetry", {
-          patient_id: patientId,
-          bluetooth_device_name: simName,
-          is_simulated: true,
-          readings: sampleReadings,
-        });
-        setConnectedUI(true, `${simName} (Demo)`, true);
-        updateLiveValuesUI(res.readings);
-        appendLog(`Simulated Bluetooth pairing synced ${res.readings.length} sample readings.`);
-      } catch (err) {
-        appendLog(`Simulated Bluetooth error: ${err.message}`);
-      }
-    });
-  }
-
-  // Disconnect Bluetooth
   if (disconnectBtn) {
     disconnectBtn.addEventListener("click", async () => {
       try {
         if (activeGattServer && activeGattServer.connected) {
           activeGattServer.disconnect();
         }
-        simActive = false;
         await postJson("/api/device/bluetooth/status", {
           action: "disconnect",
           patient_id: patientId,
         });
-        setConnectedUI(false, "Disconnected");
-        appendLog("Bluetooth connection closed.");
+        setConnectedUI(false, "No device paired");
+        setStatusMessage("Bluetooth disconnected.");
       } catch (err) {
-        appendLog(`Disconnect error: ${err.message}`);
+        setStatusMessage(`Disconnect error: ${err.message}`);
       }
     });
   }
 });
-

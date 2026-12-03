@@ -1,16 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Physical Activity – MOBILITY ASSISTANT{% endblock %}
 {% block page_heading %}Physical Activity Monitoring{% endblock %}
-{% block page_subheading %}Daily &amp; Weekly Activity, Step Metrics &amp; Rule-Based Classifier Architecture{% endblock %}
+{% block page_subheading %}Daily &amp; Weekly Steps, Duration, Distance &amp; Activity History{% endblock %}
 
 {% block content %}
 {% if not patient %}
 <div class="med-card p-4">No patient profile assigned.</div>
 {% else %}
-
-<div class="disclaimer-banner mb-4">
-  <strong>Activity &amp; AI Transparency Notice:</strong> Activity records use manual entries and simulated IMU/encoder demonstrations. Classifications such as <em>Running</em>, <em>Climbing Stairs</em>, <em>Playing</em>, and <em>Cycling</em> are marked <strong>Experimental / Informational</strong> until hardware-validated. No trained machine-learning model is claimed.
-</div>
 
 <!-- KPI SUMMARY -->
 <div class="row g-3 mb-4">
@@ -18,9 +14,6 @@
     <div class="med-card p-3">
       <div class="small text-muted">Current / Latest Activity</div>
       <div class="fs-5 fw-bold text-navy">{{ summary.latest.activity_type|replace('_', ' ')|title if summary.latest else '--' }}</div>
-      {% if summary.latest and summary.latest.confidence_pct %}
-      <div class="small text-teal">Confidence: {{ summary.latest.confidence_pct|round(0)|int }}%</div>
-      {% endif %}
     </div>
   </div>
   <div class="col-md-3">
@@ -46,105 +39,52 @@
   </div>
 </div>
 
-<!-- FORMS: MANUAL/SIMULATED ACTIVITY + RULE-BASED CLASSIFIER DEMO -->
+<!-- LOG ACTIVITY + WEEKLY CHART -->
 <div class="row g-4 mb-4">
-  <div class="col-lg-6">
+  <div class="col-lg-5">
     <div class="med-card p-4 h-100">
       <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-plus-circle text-teal me-2"></i>Log Physical Activity</h6>
       <form method="POST">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="log_activity">
+        <input type="hidden" name="source" value="manual">
         <div class="row g-3">
-          <div class="col-md-6">
+          <div class="col-12">
             <label class="form-label small fw-semibold">Activity Type</label>
             <select class="form-select" name="activity_type" required>
               {% for act in supported_activities %}
-              <option value="{{ act }}">
-                {{ act|replace('_', ' ')|title }}{% if act in experimental_activities %} (Experimental){% endif %}
-              </option>
+              <option value="{{ act }}">{{ act|replace('_', ' ')|title }}</option>
               {% endfor %}
             </select>
           </div>
-          <div class="col-md-6">
-            <label class="form-label small fw-semibold">Source</label>
-            <select class="form-select" name="source">
-              <option value="manual">Manual Log</option>
-              <option value="simulated">Simulated Demo Record</option>
-            </select>
-          </div>
-          <div class="col-md-4">
+          <div class="col-4">
             <label class="form-label small fw-semibold">Duration (min)</label>
             <input type="number" class="form-control" name="duration_minutes" value="15" min="0" required>
           </div>
-          <div class="col-md-4">
+          <div class="col-4">
             <label class="form-label small fw-semibold">Steps</label>
             <input type="number" class="form-control" name="steps" value="800" min="0">
           </div>
-          <div class="col-md-4">
-            <label class="form-label small fw-semibold">Est. Distance (m)</label>
+          <div class="col-4">
+            <label class="form-label small fw-semibold">Distance (m)</label>
             <input type="number" step="0.1" class="form-control" name="estimated_distance_m" placeholder="Auto">
           </div>
           <div class="col-12">
             <label class="form-label small fw-semibold">Notes</label>
-            <input type="text" class="form-control" name="notes" placeholder="Supervised session notes">
+            <input type="text" class="form-control" name="notes" placeholder="Optional session notes">
           </div>
         </div>
-        <button type="submit" class="btn btn-navy mt-3">Save Activity Record</button>
+        <button type="submit" class="btn btn-navy mt-3 w-100">Save Activity</button>
       </form>
     </div>
   </div>
 
-  <div class="col-lg-6">
+  <div class="col-lg-7">
     <div class="med-card p-4 h-100">
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-microchip text-teal me-2"></i>Rule-Based Classifier Demo</h6>
-        <span class="badge badge-sim">Simulated Architecture</span>
-      </div>
-      <p class="small text-muted mb-3">Test the future sensor-to-activity rule engine using simulated IMU, encoder, and foot-pressure values.</p>
-      <form method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="classify_demo">
-        <div class="row g-2">
-          <div class="col-6 col-md-3">
-            <label class="form-label small">Hip (&deg;)</label>
-            <input type="number" step="0.1" class="form-control form-control-sm" name="hip_angle" value="22">
-          </div>
-          <div class="col-6 col-md-3">
-            <label class="form-label small">Knee (&deg;)</label>
-            <input type="number" step="0.1" class="form-control form-control-sm" name="knee_angle" value="38">
-          </div>
-          <div class="col-6 col-md-3">
-            <label class="form-label small">IMU (m/s&sup2;)</label>
-            <input type="number" step="0.1" class="form-control form-control-sm" name="imu_accel" value="11.2">
-          </div>
-          <div class="col-6 col-md-3">
-            <label class="form-label small">Foot (kPa)</label>
-            <input type="number" step="0.1" class="form-control form-control-sm" name="foot_pressure" value="34">
-          </div>
-        </div>
-        <div class="form-check mt-2">
-          <input class="form-check-input" type="checkbox" name="save_prediction" value="1" id="savePredCheck">
-          <label class="form-check-label small" for="savePredCheck">Save simulated classification to activity history</label>
-        </div>
-        <button type="submit" class="btn btn-teal btn-sm mt-2">Run Rule-Based Classification</button>
-      </form>
-      {% if classifier_result %}
-      <div class="alert alert-info mt-3 mb-0 small">
-        <strong>Predicted:</strong> {{ classifier_result.predicted_activity|replace('_', ' ')|title }}
-        ({{ classifier_result.confidence_pct }}% confidence)
-        {% if classifier_result.is_experimental %}<span class="badge bg-warning text-dark ms-1">Experimental</span>{% endif %}
-        <div class="mt-1">{{ classifier_result.rationale }}</div>
-        <div class="text-muted mt-1">{{ classifier_result.model_disclaimer }}</div>
-      </div>
-      {% endif %}
+      <h6 class="fw-bold text-navy mb-2">Weekly Step Summary</h6>
+      <div class="chart-container"><canvas id="weeklyActivityChart"></canvas></div>
     </div>
   </div>
-</div>
-
-<!-- WEEKLY ACTIVITY CHART -->
-<div class="med-card p-4 mb-4">
-  <h6 class="fw-bold text-navy mb-2">Weekly Step &amp; Activity Summary</h6>
-  <div class="chart-container"><canvas id="weeklyActivityChart"></canvas></div>
 </div>
 
 <!-- HISTORY TABLE -->
@@ -160,27 +100,22 @@
           <th>Steps</th>
           <th>Distance</th>
           <th>Calories</th>
-          <th>Confidence</th>
-          <th>Source</th>
+          <th>Notes</th>
         </tr>
       </thead>
       <tbody>
-        {% for r in history %}
+        {% for r in history[:25] %}
         <tr>
           <td>{{ r.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
-          <td class="fw-semibold text-navy">
-            {{ r.activity_type|replace('_', ' ')|title }}
-            {% if r.is_experimental %}<span class="badge bg-warning text-dark ms-1">Experimental</span>{% endif %}
-          </td>
+          <td class="fw-semibold text-navy">{{ r.activity_type|replace('_', ' ')|title }}</td>
           <td>{{ r.duration_minutes }} min</td>
           <td>{{ r.steps }}</td>
           <td>{{ r.estimated_distance_m }} m</td>
           <td>{{ r.estimated_calories }} kcal</td>
-          <td>{{ r.confidence_pct|round(0)|int ~ '%' if r.confidence_pct else '-' }}</td>
-          <td><span class="badge {% if r.is_simulated %}badge-sim{% else %}badge-manual{% endif %}">{{ r.source|replace('_', ' ')|title }}</span></td>
+          <td class="text-muted">{{ r.notes or '-' }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="8" class="text-center text-muted">No activity records yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-muted">No activity records yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
