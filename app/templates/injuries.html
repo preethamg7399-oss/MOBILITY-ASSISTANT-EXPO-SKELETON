@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Medical &amp; Injury Records – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}Injury &amp; Medical Records{% endblock %}
+{% block page_subheading %}Chronological Injury History, Treatment Notes &amp; Recovery Progress{% endblock %}
+
+{% block content %}
+{% if not patient %}
+<div class="med-card p-4">No patient profile assigned.</div>
+{% else %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-file-circle-plus text-teal me-2"></i>Add Injury / Medical Record</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Injury / Record Title</label>
+          <input type="text" class="form-control" name="title" required placeholder="e.g., Left Knee Ligament Rehab">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Date</label>
+          <input type="date" class="form-control" name="injury_date" value="{{ today_str }}" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea class="form-control" name="description" rows="2" required></textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Treatment Information</label>
+          <textarea class="form-control" name="treatment_info" rows="2"></textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Doctor's Instructions</label>
+          <textarea class="form-control" name="doctor_instructions" rows="2"></textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Medical History</label>
+          <textarea class="form-control" name="medical_history" rows="2"></textarea>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Recovery Notes</label>
+          <textarea class="form-control" name="recovery_notes" rows="2"></textarea>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Follow-Up Information</label>
+          <input type="text" class="form-control" name="follow_up_info" placeholder="e.g., Follow-up in 2 weeks">
+        </div>
+        <button type="submit" class="btn btn-navy w-100">Save Record</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-timeline text-teal me-2"></i>Chronological Medical Records</h6>
+      {% for r in records %}
+      <div class="border-start border-4 border-info ps-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold text-navy mb-1">{{ r.title }}</h6>
+          <span class="badge bg-light text-navy border">{{ r.injury_date.isoformat() }}</span>
+        </div>
+        <p class="small mb-2">{{ r.description }}</p>
+        {% if r.treatment_info %}<div class="small text-muted mb-1"><strong>Treatment:</strong> {{ r.treatment_info }}</div>{% endif %}
+        {% if r.doctor_instructions %}<div class="small text-muted mb-1"><strong>Doctor Instructions:</strong> {{ r.doctor_instructions }}</div>{% endif %}
+        {% if r.medical_history %}<div class="small text-muted mb-1"><strong>Medical History:</strong> {{ r.medical_history }}</div>{% endif %}
+        {% if r.recovery_notes %}<div class="small text-muted mb-1"><strong>Recovery Notes:</strong> {{ r.recovery_notes }}</div>{% endif %}
+        {% if r.follow_up_info %}<div class="small text-teal fw-semibold"><strong>Follow-Up:</strong> {{ r.follow_up_info }}</div>{% endif %}
+
+        <details class="mt-2">
+          <summary class="small text-primary" style="cursor:pointer;">Edit Record</summary>
+          <form method="POST" class="mt-2 p-3 bg-light rounded-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="record_id" value="{{ r.id }}">
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="title" value="{{ r.title }}"></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="description" rows="2">{{ r.description }}</textarea></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="treatment_info" rows="1" placeholder="Treatment">{{ r.treatment_info or '' }}</textarea></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="doctor_instructions" rows="1" placeholder="Doctor Instructions">{{ r.doctor_instructions or '' }}</textarea></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="recovery_notes" rows="1" placeholder="Recovery Notes">{{ r.recovery_notes or '' }}</textarea></div>
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="follow_up_info" value="{{ r.follow_up_info or '' }}" placeholder="Follow-up"></div>
+            <button type="submit" class="btn btn-teal btn-sm">Update Record</button>
+          </form>
+        </details>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No injury or medical records recorded yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% set hide_sidebar = True %}
+{% block title %}Register – MOBILITY ASSISTANT{% endblock %}
+
+{% block public_content %}
+<div class="min-vh-100 d-flex align-items-center py-5 bg-navy-gradient">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-6">
+        <div class="med-card p-4 p-md-5 shadow-lg">
+          <div class="text-center mb-4">
+            <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="48" height="48" class="mb-2">
+            <h4 class="fw-bold text-navy mb-0">Create Healthcare Account</h4>
+            <div class="small text-muted">MOBILITY ASSISTANT – AUTO EXPO CALLETON</div>
+          </div>
+
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+              <div class="alert alert-{{ category }} py-2 small">{{ message }}</div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+
+          <form method="POST" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="full_name">Full Name</label>
+                {{ form.full_name(class="form-control", id="full_name", placeholder="Jane Doe") }}
+                {% for err in form.full_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="email">Email Address</label>
+                {{ form.email(class="form-control", id="email", placeholder="jane@example.com") }}
+                {% for err in form.email.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="regPassword">Password (min 8 chars)</label>
+                <div class="input-group">
+                  {{ form.password(class="form-control", id="regPassword") }}
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="regPassword"><i class="fa-regular fa-eye"></i></button>
+                </div>
+                {% for err in form.password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="regConfirm">Confirm Password</label>
+                <div class="input-group">
+                  {{ form.confirm_password(class="form-control", id="regConfirm") }}
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="regConfirm"><i class="fa-regular fa-eye"></i></button>
+                </div>
+                {% for err in form.confirm_password.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="date_of_birth">Date of Birth</label>
+                {{ form.date_of_birth(class="form-control", id="date_of_birth", type="date") }}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small" for="phone_number">Phone Number</label>
+                {{ form.phone_number(class="form-control", id="phone_number", placeholder="+91-98765-43210") }}
+                {% for err in form.phone_number.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-7">
+                <label class="form-label fw-semibold small" for="emergency_contact">Emergency Contact (Name &amp; Phone)</label>
+                {{ form.emergency_contact(class="form-control", id="emergency_contact", placeholder="Relative / Caregiver phone") }}
+                {% for err in form.emergency_contact.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+              </div>
+              <div class="col-md-5">
+                <label class="form-label fw-semibold small" for="role">Account Type</label>
+                {{ form.role(class="form-select", id="role") }}
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold mt-4">
+              <i class="fa-solid fa-user-check me-2"></i>Register Account
+            </button>
+          </form>
+
+          <div class="text-center mt-3 small text-muted">
+            Already registered? <a href="{{ url_for('auth.login') }}" class="text-navy fw-semibold text-decoration-none">Sign in</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

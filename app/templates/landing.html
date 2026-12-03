@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% set hide_sidebar = True %}
+{% block title %}MOBILITY ASSISTANT – AUTO EXPO CALLETON{% endblock %}
+
+{% block public_content %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-navy-gradient sticky-top border-bottom border-white border-opacity-10">
+  <div class="container py-1">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('auth.landing') }}">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="38" height="38">
+      <div>
+        <div class="fw-bold fs-6 lh-1">MOBILITY ASSISTANT</div>
+        <div class="text-info" style="font-size:0.68rem;letter-spacing:1px;">AUTO EXPO CALLETON</div>
+      </div>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="landingNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+        <li class="nav-item"><a class="nav-link" href="#exoskeleton">Exoskeleton</a></li>
+        <li class="nav-item"><a class="nav-link" href="#features">Platform</a></li>
+        <li class="nav-item"><a class="nav-link" href="#how-it-works">How It Works</a></li>
+        <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+        {% if current_user.is_authenticated %}
+        <li class="nav-item"><a class="btn btn-teal btn-sm px-3" href="{{ url_for('dashboard.index') }}">Open Dashboard</a></li>
+        {% else %}
+        <li class="nav-item"><a class="btn btn-outline-light btn-sm px-3" href="{{ url_for('auth.login') }}">Login</a></li>
+        <li class="nav-item"><a class="btn btn-teal btn-sm px-3" href="{{ url_for('auth.register') }}">Register</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<section class="hero-section py-5">
+  <div class="container py-lg-4">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7">
+        <span class="feature-pill mb-3">
+          <i class="fa-solid fa-microchip text-info"></i> AI-Assisted Exoskeleton &amp; Connected Healthcare
+        </span>
+        <h1 class="display-5 fw-bold mb-3">
+          MOBILITY ASSISTANT – <span class="text-info">AUTO EXPO CALLETON</span>
+        </h1>
+        <p class="lead text-light opacity-90 mb-3">
+          "Empowering Independent Movement Through Intelligent Mobility Assistance and Connected Healthcare."
+        </p>
+        <p class="text-light opacity-75 mb-4">
+          An integrated digital healthcare and wearable monitoring platform designed to support individuals with lower-body mobility difficulties, caregivers, and rehabilitation teams.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-teal btn-lg px-4">
+            <i class="fa-solid fa-user-plus me-2"></i>Create Account
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4">
+            <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In to Dashboard
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-5 text-center">
+        <div class="bg-white rounded-4 p-3 shadow-lg">
+          <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Auto Expo Calleton Exoskeleton Architecture" class="img-fluid">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="exoskeleton" class="py-5 bg-white border-bottom">
+  <div class="container">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-6">
+        <span class="badge bg-primary bg-opacity-10 text-primary mb-2 px-3 py-2">Wearable Lower-Body System</span>
+        <h2 class="fw-bold text-navy mb-3">Full Lower-Body Mobility Assistance Architecture</h2>
+        <p class="text-muted">
+          The physical <strong>AUTO EXPO CALLETON EXOSKELETON</strong> is engineered to cover the waist, bilateral hips, thighs, knees, lower legs, and foot support sections using four active actuators (left/right hip and left/right knee) with passive ankle joints.
+        </p>
+        <ul class="list-unstyled text-muted mb-0">
+          <li class="mb-2"><i class="fa-solid fa-circle-check text-teal me-2"></i><strong>18 Planned Sensors:</strong> 3 IMUs, 4 joint encoders, 4 foot-pressure sensors, 4 motor-current sensors, battery monitor, PPG HR/SpO2, and temperature sensor.</li>
+          <li class="mb-2"><i class="fa-solid fa-circle-check text-teal me-2"></i><strong>Hardware Safety First:</strong> Motor control, torque limits, and emergency stops remain strictly on the physical ESP32/embedded controller — never activated remotely from the website.</li>
+          <li><i class="fa-solid fa-circle-check text-teal me-2"></i><strong>Transparent Software Status:</strong> Current software displays clearly labeled sample demonstration data and is ready for authenticated ESP32 telemetry streaming.</li>
+        </ul>
+      </div>
+      <div class="col-lg-6">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="med-card p-3 h-100">
+              <div class="kpi-icon bg-primary bg-opacity-10 text-primary mb-2"><i class="fa-solid fa-heart-pulse"></i></div>
+              <h6 class="fw-bold text-navy">Health Vitals Tracking</h6>
+              <p class="small text-muted mb-0">Heart rate, blood pressure, SpO2, body temperature, fasting &amp; post-meal glucose, and irregular heartbeat symptom logs.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="med-card p-3 h-100">
+              <div class="kpi-icon bg-success bg-opacity-10 text-success mb-2"><i class="fa-solid fa-pills"></i></div>
+              <h6 class="fw-bold text-navy">Medicine Adherence</h6>
+              <p class="small text-muted mb-0">Daily schedules with Upcoming, Due, Taken, and Missed tracking plus browser reminder notifications.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="med-card p-3 h-100">
+              <div class="kpi-icon bg-info bg-opacity-10 text-info mb-2"><i class="fa-solid fa-person-walking"></i></div>
+              <h6 class="fw-bold text-navy">Activity Monitoring</h6>
+              <p class="small text-muted mb-0">Track sitting, standing, walking, resting, possible fall alerts, and rule-based movement classification demos.</p>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="med-card p-3 h-100">
+              <div class="kpi-icon bg-warning bg-opacity-10 text-warning mb-2"><i class="fa-solid fa-user-shield"></i></div>
+              <h6 class="fw-bold text-navy">Role-Based Privacy</h6>
+              <p class="small text-muted mb-0">Strict backend isolation for Patients, authorized Caregivers, and System Administrators.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="py-5">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="fw-bold text-navy">Connected Healthcare Platform Modules</h2>
+      <p class="text-muted">Designed for clarity, patient safety, and seamless future hardware telemetry.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="med-card p-4 h-100">
+          <h5 class="fw-bold text-navy"><i class="fa-solid fa-chart-line text-teal me-2"></i>Interactive Trend Charts</h5>
+          <p class="small text-muted mb-0">Daily and weekly visualizations for heart rate, blood pressure, SpO2, glucose, and step counts powered by Chart.js.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="med-card p-4 h-100">
+          <h5 class="fw-bold text-navy"><i class="fa-solid fa-file-medical text-teal me-2"></i>Injury &amp; Appointment Logs</h5>
+          <p class="small text-muted mb-0">Chronological medical history, treatment notes, doctor instructions, and appointment status reminders.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="med-card p-4 h-100">
+          <h5 class="fw-bold text-navy"><i class="fa-solid fa-wifi text-teal me-2"></i>ESP32 REST API Ready</h5>
+          <p class="small text-muted mb-0">Authenticated JSON telemetry ingestion via device IDs and hashed API keys, validated against sensor bounds.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how-it-works" class="py-5 bg-white border-top border-bottom">
+  <div class="container">
+    <div class="text-center mb-4">
+      <h2 class="fw-bold text-navy">How the System Works</h2>
+    </div>
+    <div class="row g-3 text-center">
+      <div class="col-md-3">
+        <div class="p-3 rounded-3 bg-light h-100">
+          <div class="fw-bold text-teal mb-1">1. Wearable Sensors</div>
+          <p class="small text-muted mb-0">18 planned sensors capture joint angles, foot pressure, IMU orientation, and PPG vitals.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 rounded-3 bg-light h-100">
+          <div class="fw-bold text-teal mb-1">2. ESP32 Wi-Fi Sync</div>
+          <p class="small text-muted mb-0">Authenticated REST API calls transmit structured JSON telemetry securely to Flask.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 rounded-3 bg-light h-100">
+          <div class="fw-bold text-teal mb-1">3. Clinical Thresholds</div>
+          <p class="small text-muted mb-0">Backend evaluates readings against configurable limits to alert patients and caregivers.</p>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="p-3 rounded-3 bg-light h-100">
+          <div class="fw-bold text-teal mb-1">4. Guided Recovery</div>
+          <p class="small text-muted mb-0">Patients, caregivers, and doctors track recovery trends, medicines, and appointments.</p>
+        </div>
+      </div>
+    </div>
+    <div class="disclaimer-banner mt-4">
+      <strong>Safety &amp; Clinical Notice:</strong> This platform supports mobility rehabilitation monitoring and healthcare organization. It does not provide medical diagnoses, does not claim clinical validation of the exoskeleton prototype, and is not intended for unsupervised walking, running, stair climbing, or emergency response.
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="py-5">
+  <div class="container">
+    <div class="med-card p-4 p-lg-5 bg-navy-gradient text-white">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <h3 class="fw-bold mb-2">Auto Expo Calleton Engineering Team</h3>
+          <p class="text-light opacity-75 mb-0">
+            For prototype demonstrations, caregiver onboarding, or ESP32 hardware integration documentation, connect with the Mobility Assistant project team.
+          </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+          <div class="small text-info mb-1"><i class="fa-solid fa-envelope me-2"></i>contact@calleton-mobility.demo</div>
+          <div class="small text-light opacity-75"><i class="fa-solid fa-location-dot me-2"></i>Auto Expo Calleton Biomedical Lab</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="py-3 bg-white border-top text-center small text-muted">
+  &copy; 2026 MOBILITY ASSISTANT – AUTO EXPO CALLETON. Software Platform for Connected Mobility &amp; Healthcare Monitoring.
+</footer>
+{% endblock %}

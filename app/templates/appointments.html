@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Appointments – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}Appointment Management{% endblock %}
+{% block page_subheading %}Schedule Visits, Track Statuses &amp; Receive Upcoming Reminders{% endblock %}
+
+{% block content %}
+{% if not patient %}
+<div class="med-card p-4">No patient profile assigned.</div>
+{% else %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-calendar-plus text-teal me-2"></i>Schedule Appointment</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Doctor Name</label>
+          <input type="text" class="form-control" name="doctor_name" required placeholder="Vikram Rao">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Date</label>
+            <input type="date" class="form-control" name="appointment_date" value="{{ today_str }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Time</label>
+            <input type="time" class="form-control" name="appointment_time" value="10:30" required>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Hospital / Clinic</label>
+          <input type="text" class="form-control" name="hospital_or_clinic" required placeholder="Calleton Rehab Center">
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Notes</label>
+          <textarea class="form-control" name="notes" rows="2" placeholder="Purpose of visit or questions"></textarea>
+        </div>
+        <button type="submit" class="btn btn-navy w-100">Create Appointment</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="med-card p-4 mb-4">
+      <h6 class="fw-bold text-navy mb-3">Upcoming Appointments ({{ upcoming|length }})</h6>
+      {% for a in upcoming %}
+      <div class="border rounded-3 p-3 mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <div class="fw-bold text-navy">Dr. {{ a.doctor_name }}</div>
+          <div class="small text-teal fw-semibold">{{ a.appointment_date.isoformat() }} at {{ a.appointment_time.strftime('%H:%M') }} &middot; {{ a.hospital_or_clinic }}</div>
+          {% if a.notes %}<div class="small text-muted">{{ a.notes }}</div>{% endif %}
+        </div>
+        <div class="d-flex gap-2">
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="update_status">
+            <input type="hidden" name="appointment_id" value="{{ a.id }}">
+            <input type="hidden" name="status" value="completed">
+            <button type="submit" class="btn btn-outline-success btn-sm">Complete</button>
+          </form>
+          <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="update_status">
+            <input type="hidden" name="appointment_id" value="{{ a.id }}">
+            <input type="hidden" name="status" value="cancelled">
+            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No upcoming appointments.</p>
+      {% endfor %}
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="med-card p-3 h-100">
+          <h6 class="fw-bold text-success mb-2">Completed ({{ completed|length }})</h6>
+          {% for a in completed %}
+          <div class="small border-bottom py-2">
+            <div class="fw-semibold text-navy">Dr. {{ a.doctor_name }}</div>
+            <div class="text-muted">{{ a.appointment_date.isoformat() }} &middot; {{ a.hospital_or_clinic }}</div>
+          </div>
+          {% else %}<p class="small text-muted mb-0">None</p>{% endfor %}
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="med-card p-3 h-100">
+          <h6 class="fw-bold text-secondary mb-2">Cancelled ({{ cancelled|length }})</h6>
+          {% for a in cancelled %}
+          <div class="small border-bottom py-2">
+            <div class="fw-semibold text-navy">Dr. {{ a.doctor_name }}</div>
+            <div class="text-muted">{{ a.appointment_date.isoformat() }} &middot; {{ a.hospital_or_clinic }}</div>
+          </div>
+          {% else %}<p class="small text-muted mb-0">None</p>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

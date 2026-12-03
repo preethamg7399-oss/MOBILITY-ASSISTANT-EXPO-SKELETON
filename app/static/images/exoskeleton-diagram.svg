@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 420" fill="none">
+  <rect width="360" height="420" rx="16" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text x="180" y="28" text-anchor="middle" fill="#0B1F3A" font-family="sans-serif" font-size="13" font-weight="700">AUTO EXPO CALLETON EXOSKELETON</text>
+  <text x="180" y="45" text-anchor="middle" fill="#64748B" font-family="sans-serif" font-size="10">4 Active Actuators (Hip &amp; Knee) | Passive Ankles | 18 Sensors</text>
+  <!-- Waist Belt + IMU -->
+  <rect x="115" y="72" width="130" height="32" rx="10" fill="#0B1F3A"/>
+  <rect x="164" y="78" width="32" height="20" rx="4" fill="#0D9488"/>
+  <text x="180" y="92" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="9" font-weight="700">ESP32</text>
+  <text x="260" y="92" fill="#0B1F3A" font-family="sans-serif" font-size="10" font-weight="600">Waist + IMU #1</text>
+  <line x1="245" y1="88" x2="256" y2="88" stroke="#94A3B8"/>
+  <!-- Hip Actuators -->
+  <circle cx="122" cy="122" r="14" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="238" cy="122" r="14" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="20" y="125" fill="#1E3A8A" font-family="sans-serif" font-size="10" font-weight="600">L. Hip Actuator</text>
+  <line x1="94" y1="122" x2="108" y2="122" stroke="#2563EB"/>
+  <text x="258" y="125" fill="#1E3A8A" font-family="sans-serif" font-size="10" font-weight="600">R. Hip Actuator</text>
+  <line x1="252" y1="122" x2="256" y2="122" stroke="#2563EB"/>
+  <!-- Thigh Links + IMUs -->
+  <rect x="115" y="136" width="14" height="92" rx="6" fill="#0F294A"/>
+  <rect x="231" y="136" width="14" height="92" rx="6" fill="#0F294A"/>
+  <rect x="112" y="172" width="20" height="16" rx="4" fill="#14B8A6"/>
+  <rect x="228" y="172" width="20" height="16" rx="4" fill="#14B8A6"/>
+  <text x="180" y="184" text-anchor="middle" fill="#0F766E" font-family="sans-serif" font-size="10" font-weight="600">Thigh IMUs #2 &amp; #3</text>
+  <!-- Knee Actuators -->
+  <circle cx="122" cy="242" r="14" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="238" cy="242" r="14" fill="#2563EB" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="16" y="245" fill="#1E3A8A" font-family="sans-serif" font-size="10" font-weight="600">L. Knee Actuator</text>
+  <line x1="96" y1="242" x2="108" y2="242" stroke="#2563EB"/>
+  <text x="258" y="245" fill="#1E3A8A" font-family="sans-serif" font-size="10" font-weight="600">R. Knee Actuator</text>
+  <!-- Shank Links -->
+  <rect x="116" y="256" width="12" height="94" rx="5" fill="#334155"/>
+  <rect x="232" y="256" width="12" height="94" rx="5" fill="#334155"/>
+  <!-- Passive Ankles & Foot Pressure -->
+  <circle cx="122" cy="356" r="8" fill="#94A3B8" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="238" cy="356" r="8" fill="#94A3B8" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="180" y="359" text-anchor="middle" fill="#475569" font-family="sans-serif" font-size="10">Passive Ankles</text>
+  <rect x="94" y="368" width="46" height="14" rx="6" fill="#0D9488"/>
+  <rect x="220" y="368" width="46" height="14" rx="6" fill="#0D9488"/>
+  <text x="180" y="402" text-anchor="middle" fill="#0F766E" font-family="sans-serif" font-size="10" font-weight="600">Heel &amp; Forefoot Pressure Sensors (4)</text>
+</svg>

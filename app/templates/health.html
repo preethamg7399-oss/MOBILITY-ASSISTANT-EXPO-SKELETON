@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}Health Monitoring – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}Health Monitoring Module{% endblock %}
+{% block page_subheading %}Heart Rate, Blood Pressure, SpO2, Temperature, Glucose &amp; Symptom Logs{% endblock %}
+
+{% block content %}
+{% if not patient %}
+<div class="med-card p-4">No patient profile assigned.</div>
+{% else %}
+
+<div class="disclaimer-banner mb-4">
+  <strong>Sensor &amp; Clinical Transparency:</strong> Blood pressure requires a cuff-based monitor and glucose requires a glucose meter/CGM; unavailable sensors are never fabricated. Readings entered manually or by caregivers are clearly distinguished from simulated demonstration values. This module does not diagnose arrhythmia or other conditions.
+</div>
+
+<!-- LATEST SUMMARY CARDS + C/F TOGGLE -->
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h6 class="fw-bold text-navy mb-0">Latest Recorded Parameters</h6>
+  <div class="form-check form-switch">
+    <input class="form-check-input" type="checkbox" id="tempUnitToggle">
+    <label class="form-check-label small fw-semibold" for="tempUnitToggle">Show Temp in &deg;F</label>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Heart Rate</div>
+      <div class="fs-5 fw-bold text-navy">{{ latest.heart_rate.value_primary|round(0)|int ~ ' BPM' if latest.heart_rate else '--' }}</div>
+      <div class="small text-muted">{{ latest.heart_rate.source if latest.heart_rate else '' }}</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Blood Pressure</div>
+      <div class="fs-5 fw-bold text-navy">{{ (latest.blood_pressure.value_primary|round(0)|int ~ '/' ~ latest.blood_pressure.value_secondary|round(0)|int) if latest.blood_pressure else '--' }}</div>
+      <div class="small text-muted">mmHg</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">SpO2</div>
+      <div class="fs-5 fw-bold text-navy">{{ latest.spo2.value_primary|round(1) ~ '%' if latest.spo2 else '--' }}</div>
+      <div class="small text-muted">{{ latest.spo2.source if latest.spo2 else '' }}</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Body Temperature</div>
+      {% if latest.temperature %}
+        {% set tc = ((latest.temperature.value_primary - 32) * 5 / 9) if (latest.temperature.unit or 'C').upper().startswith('F') else latest.temperature.value_primary %}
+        <div class="fs-5 fw-bold text-navy" data-temp-c="{{ tc|round(1) }}">{{ tc|round(1) }} &deg;C</div>
+      {% else %}
+        <div class="fs-5 fw-bold text-navy">--</div>
+      {% endif %}
+      <div class="small text-muted">{{ latest.temperature.source if latest.temperature else '' }}</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Fasting Glucose</div>
+      <div class="fs-5 fw-bold text-navy">{{ latest.glucose_fasting.value_primary|round(0)|int ~ ' mg/dL' if latest.glucose_fasting else '--' }}</div>
+      <div class="small text-muted">Fasting</div>
+    </div>
+  </div>
+  <div class="col-md-4 col-xl-2">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Post-Meal Glucose</div>
+      <div class="fs-5 fw-bold text-navy">{{ latest.glucose_post.value_primary|round(0)|int ~ ' mg/dL' if latest.glucose_post else '--' }}</div>
+      <div class="small text-muted">Post-Meal</div>
+    </div>
+  </div>
+</div>
+
+<!-- FORMS: MANUAL HEALTH ENTRY + IRREGULAR HEARTBEAT SYMPTOM LOG -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-pen-to-square text-teal me-2"></i>Manual Health Data Entry</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="manual_entry">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Parameter</label>
+            <select class="form-select" name="parameter_type" id="healthParamSelect" required>
+              <option value="heart_rate">Heart Rate (BPM)</option>
+              <option value="blood_pressure">Blood Pressure (Systolic / Diastolic mmHg)</option>
+              <option value="spo2">SpO2 (%)</option>
+              <option value="temperature">Body Temperature (C or F)</option>
+              <option value="blood_glucose_fasting">Blood Glucose - Fasting (mg/dL)</option>
+              <option value="blood_glucose_post_meal">Blood Glucose - Post-Meal (mg/dL)</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" id="val1Label">Value</label>
+            <input type="number" step="0.1" class="form-control" name="value_primary" required placeholder="e.g. 76">
+          </div>
+          <div class="col-md-3" id="diastolicGroup" style="display:none;">
+            <label class="form-label small fw-semibold">Diastolic</label>
+            <input type="number" step="0.1" class="form-control" name="value_secondary" placeholder="e.g. 78">
+          </div>
+          <div class="col-md-3" id="unitGroup">
+            <label class="form-label small fw-semibold">Unit</label>
+            <input type="text" class="form-control" name="unit" id="unitInput" value="BPM">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Date</label>
+            <input type="date" class="form-control" name="recorded_date" value="{{ today_str }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Time</label>
+            <input type="time" class="form-control" name="recorded_time" value="{{ now_time_str }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Source</label>
+            <select class="form-select" name="source">
+              <option value="{{ 'caregiver' if current_user.role == 'caregiver' else 'manual' }}">{{ 'Caregiver Entry' if current_user.role == 'caregiver' else 'Manual Patient Entry' }}</option>
+              <option value="sensor_simulated">Simulated Sensor Demo</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Notes</label>
+            <input type="text" class="form-control" name="notes" placeholder="Optional context (e.g., resting, cuff monitor, post-walk)">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-navy mt-3"><i class="fa-solid fa-floppy-disk me-1"></i>Save Reading</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-wave-square text-danger me-2"></i>Irregular Heartbeat Symptom Reporting</h6>
+      <p class="small text-muted">Log symptoms for your caregiver or doctor. This feature records symptoms only and does not diagnose arrhythmia.</p>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="irregular_heartbeat">
+        <div class="row g-2 mb-3 small">
+          {% for sym in ['Palpitations', 'Skipped beats', 'Fluttering', 'Dizziness', 'Shortness of breath'] %}
+          <div class="col-6">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="symptoms" value="{{ sym }}" id="sym_{{ loop.index }}">
+              <label class="form-check-label" for="sym_{{ loop.index }}">{{ sym }}</label>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="mb-3">
+          <textarea class="form-control form-control-sm" name="notes" rows="2" placeholder="Describe onset, duration, or activity at the time..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Submit Symptom Log</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- TREND CHARTS -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-3">
+      <h6 class="fw-bold text-navy mb-2">Heart Rate – Daily Chart (BPM)</h6>
+      <div class="chart-container"><canvas id="hrDailyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="med-card p-3">
+      <h6 class="fw-bold text-navy mb-2">Heart Rate – Weekly Trend (BPM)</h6>
+      <div class="chart-container"><canvas id="hrWeeklyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="med-card p-3">
+      <h6 class="fw-bold text-navy mb-2">Blood Pressure Trend (mmHg)</h6>
+      <div class="chart-container"><canvas id="bpTrendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="med-card p-3">
+      <h6 class="fw-bold text-navy mb-2">SpO2 &amp; Temperature Trends</h6>
+      <div class="chart-container"><canvas id="spo2TempChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-12">
+    <div class="med-card p-3">
+      <h6 class="fw-bold text-navy mb-2">Blood Glucose Trend – Fasting vs. Post-Meal (mg/dL)</h6>
+      <div class="chart-container"><canvas id="glucoseChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- HISTORICAL RECORDS TABLE -->
+<div class="med-card p-4">
+  <h6 class="fw-bold text-navy mb-3">Historical Health Readings</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Parameter</th>
+          <th>Reading</th>
+          <th>Source</th>
+          <th>Notes / Symptoms</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td>{{ r.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="fw-semibold text-navy">{{ r.parameter_type|replace('_', ' ')|title }}</td>
+          <td>
+            {% if r.parameter_type == 'blood_pressure' %}
+              {{ r.value_primary|round(0)|int }}/{{ r.value_secondary|round(0)|int }} {{ r.unit }}
+            {% elif r.parameter_type == 'irregular_heartbeat' %}
+              <span class="text-danger fw-semibold">{{ r.symptoms }}</span>
+            {% elif r.parameter_type == 'temperature' %}
+              {% set tc = ((r.value_primary - 32) * 5 / 9) if (r.unit or 'C').upper().startswith('F') else r.value_primary %}
+              <span data-temp-c="{{ tc|round(1) }}">{{ tc|round(1) }} &deg;C</span>
+            {% else %}
+              {{ r.value_primary }} {{ r.unit }}
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge {% if r.is_simulated %}badge-sim{% elif r.source == 'sensor_device' %}badge-live{% else %}badge-manual{% endif %}">
+              {{ r.source|replace('_', ' ')|title }}
+            </span>
+          </td>
+          <td class="text-muted">{{ r.notes or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">No health readings recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+{% if patient %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const paramSelect = document.getElementById("healthParamSelect");
+  const diastolicGroup = document.getElementById("diastolicGroup");
+  const unitInput = document.getElementById("unitInput");
+  const val1Label = document.getElementById("val1Label");
+
+  const unitDefaults = {
+    heart_rate: "BPM",
+    blood_pressure: "mmHg",
+    spo2: "%",
+    temperature: "C",
+    blood_glucose_fasting: "mg/dL",
+    blood_glucose_post_meal: "mg/dL"
+  };
+
+  if (paramSelect) {
+    paramSelect.addEventListener("change", () => {
+      const p = paramSelect.value;
+      const isBP = p === "blood_pressure";
+      diastolicGroup.style.display = isBP ? "block" : "none";
+      val1Label.textContent = isBP ? "Systolic" : "Value";
+      unitInput.value = unitDefaults[p] || "";
+    });
+  }
+
+  const c = {{ charts | tojson }};
+  MobilityCharts.renderLineChart("hrDailyChart", c.hr_daily_labels, [{
+    label: "Daily HR (BPM)", data: c.hr_daily_values, borderColor: "#dc2626", backgroundColor: "rgba(220,38,38,0.1)"
+  }], "BPM");
+  MobilityCharts.renderLineChart("hrWeeklyChart", c.hr_weekly_labels, [{
+    label: "Weekly HR (BPM)", data: c.hr_weekly_values, borderColor: "#e11d48", backgroundColor: "rgba(225,29,72,0.08)"
+  }], "BPM");
+  MobilityCharts.renderLineChart("bpTrendChart", c.bp_labels, [
+    { label: "Systolic", data: c.bp_sys, borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,0.08)" },
+    { label: "Diastolic", data: c.bp_dia, borderColor: "#0d9488", backgroundColor: "rgba(13,148,136,0.08)" }
+  ], "mmHg");
+  MobilityCharts.renderLineChart("spo2TempChart", c.spo2_labels, [
+    { label: "SpO2 (%)", data: c.spo2_values, borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.08)" },
+    { label: "Temp (C)", data: c.temp_values, borderColor: "#f59e0b", fill: false }
+  ]);
+  MobilityCharts.renderLineChart("glucoseChart", c.glucose_fasting_labels, [
+    { label: "Fasting (mg/dL)", data: c.glucose_fasting_values, borderColor: "#0d9488", backgroundColor: "rgba(13,148,136,0.08)" },
+    { label: "Post-Meal (mg/dL)", data: c.glucose_post_values, borderColor: "#7c3aed", backgroundColor: "rgba(124,58,237,0.08)" }
+  ], "mg/dL");
+});
+</script>
+{% endif %}
+{% endblock %}

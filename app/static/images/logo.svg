@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="calletonGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1F3A"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#calletonGrad)"/>
+  <path d="M22 16h20a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4v-5a4 4 0 0 1 4-4z" stroke="#EBF4FF" stroke-width="2.5"/>
+  <path d="M24 29l-2 11l3 10M40 29l2 11l-3 10" stroke="#14B8A6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="23" cy="39" r="3" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+  <circle cx="41" cy="39" r="3" fill="#FFFFFF" stroke="#0D9488" stroke-width="2"/>
+  <path d="M27 22.5h2.5l1.5-3l2 6l1.5-3H37" stroke="#5EEAD4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

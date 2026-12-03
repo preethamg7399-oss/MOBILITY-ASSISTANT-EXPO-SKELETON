@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}Main Patient Dashboard{% endblock %}
+{% block page_subheading %}Unified Health, Mobility, Medicine &amp; Exoskeleton Monitoring{% endblock %}
+
+{% block content %}
+{% if not patient %}
+<div class="med-card p-4 text-center">
+  <h5 class="text-navy fw-bold">No Patient Profile Assigned</h5>
+  <p class="text-muted mb-2">
+    {% if current_user.role == 'caregiver' %}Ask an administrator to assign patients to your caregiver account.
+    {% elif current_user.role == 'admin' %}Visit the Admin Console to manage patient and caregiver assignments.
+    {% endif %}
+  </p>
+  {% if current_user.role == 'admin' %}
+  <a href="{{ url_for('admin.index') }}" class="btn btn-navy btn-sm">Open Admin Console</a>
+  {% endif %}
+</div>
+{% else %}
+
+<div class="disclaimer-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <i class="fa-solid fa-circle-info me-1"></i>
+    <strong>Transparency Notice:</strong> Readings marked <span class="badge badge-sim">Sample / Simulated</span> are demonstration data until physical sensors or manual entries are recorded. Alerts are informational only and are not medical diagnoses.
+  </div>
+  <a href="{{ url_for('health.index') }}" class="btn btn-sm btn-teal">+ Log Health Reading</a>
+</div>
+
+<!-- HEALTH OVERVIEW -->
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h6 class="fw-bold text-navy text-uppercase mb-0" style="letter-spacing:0.5px;">Health Overview</h6>
+  <a href="{{ url_for('health.index') }}" class="small text-teal text-decoration-none fw-semibold">Detailed Health Module &rarr;</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl">
+    <div class="med-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="fa-solid fa-heart-pulse"></i></span>
+        {% if vitals.heart_rate and vitals.heart_rate.is_simulated %}<span class="badge badge-sim">Sample</span>{% endif %}
+      </div>
+      <div class="small text-muted">Heart Rate</div>
+      <div class="fs-4 fw-bold text-navy">
+        {% if vitals.heart_rate %}{{ vitals.heart_rate.value_primary|round(0)|int }} <span class="fs-6 fw-normal text-muted">BPM</span>{% else %}--{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="med-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="fa-solid fa-droplet"></i></span>
+        {% if vitals.blood_pressure and vitals.blood_pressure.is_simulated %}<span class="badge badge-sim">Sample</span>{% endif %}
+      </div>
+      <div class="small text-muted">Blood Pressure</div>
+      <div class="fs-4 fw-bold text-navy">
+        {% if vitals.blood_pressure %}{{ vitals.blood_pressure.value_primary|round(0)|int }}/{{ vitals.blood_pressure.value_secondary|round(0)|int }} <span class="fs-6 fw-normal text-muted">mmHg</span>{% else %}--{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    <div class="med-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-icon bg-info bg-opacity-10 text-info"><i class="fa-solid fa-lungs"></i></span>
+        {% if vitals.spo2 and vitals.spo2.is_simulated %}<span class="badge badge-sim">Sample</span>{% endif %}
+      </div>
+      <div class="small text-muted">SpO2</div>
+      <div class="fs-4 fw-bold text-navy">
+        {% if vitals.spo2 %}{{ vitals.spo2.value_primary|round(1) }} <span class="fs-6 fw-normal text-muted">%</span>{% else %}--{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-6 col-xl">
+    <div class="med-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="fa-solid fa-vial"></i></span>
+        {% if vitals.glucose_fasting and vitals.glucose_fasting.is_simulated %}<span class="badge badge-sim">Sample</span>{% endif %}
+      </div>
+      <div class="small text-muted">Blood Glucose (Fasting)</div>
+      <div class="fs-4 fw-bold text-navy">
+        {% if vitals.glucose_fasting %}{{ vitals.glucose_fasting.value_primary|round(0)|int }} <span class="fs-6 fw-normal text-muted">mg/dL</span>{% else %}--{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6 col-xl">
+    <div class="med-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="fa-solid fa-temperature-half"></i></span>
+        {% if vitals.temperature and vitals.temperature.is_simulated %}<span class="badge badge-sim">Sample</span>{% endif %}
+      </div>
+      <div class="small text-muted">Body Temperature</div>
+      <div class="fs-4 fw-bold text-navy">
+        {% if vitals.temperature %}{{ vitals.temperature.value_primary|round(1) }} <span class="fs-6 fw-normal text-muted">&deg;{{ vitals.temperature.unit or 'C' }}</span>{% else %}--{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ACTIVITY, MEDICINE & DEVICE OVERVIEWS -->
+<div class="row g-3 mb-4">
+  <!-- Activity Overview -->
+  <div class="col-lg-4">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-person-walking text-teal me-2"></i>Activity Overview</h6>
+        <a href="{{ url_for('activities.index') }}" class="small text-teal text-decoration-none">View &rarr;</a>
+      </div>
+      {% set latest_act = activity_summary.latest %}
+      <div class="p-3 rounded-3 bg-light mb-3 d-flex justify-content-between align-items-center">
+        <div>
+          <div class="small text-muted">Current / Latest Activity</div>
+          <div class="fw-bold text-navy fs-5">{{ latest_act.activity_type|replace('_', ' ')|title if latest_act else 'No Data' }}</div>
+        </div>
+        {% if latest_act and latest_act.is_simulated %}<span class="badge badge-sim">Simulated</span>{% endif %}
+      </div>
+      <div class="row g-2 text-center">
+        <div class="col-6">
+          <div class="border rounded-3 p-2">
+            <div class="small text-muted">Daily Steps</div>
+            <div class="fw-bold text-navy">{{ activity_summary.daily.steps }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="border rounded-3 p-2">
+            <div class="small text-muted">Walking Duration</div>
+            <div class="fw-bold text-navy">{{ activity_summary.daily.walking_minutes }} min</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="border rounded-3 p-2">
+            <div class="small text-muted">Est. Distance</div>
+            <div class="fw-bold text-navy">{{ activity_summary.daily.distance_km }} km</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="border rounded-3 p-2">
+            <div class="small text-muted">Est. Calories</div>
+            <div class="fw-bold text-navy">{{ activity_summary.daily.calories }} kcal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Medicine Overview -->
+  <div class="col-lg-4">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-pills text-teal me-2"></i>Medicine Overview</h6>
+        <a href="{{ url_for('medicines.index') }}" class="small text-teal text-decoration-none">Schedule &rarr;</a>
+      </div>
+      <div class="row g-2 text-center mb-3">
+        <div class="col-4">
+          <div class="bg-primary bg-opacity-10 rounded-3 p-2">
+            <div class="fs-5 fw-bold text-primary">{{ medicine_summary.upcoming }}</div>
+            <div class="small text-muted">Upcoming/Due</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-success bg-opacity-10 rounded-3 p-2">
+            <div class="fs-5 fw-bold text-success">{{ medicine_summary.taken }}</div>
+            <div class="small text-muted">Taken</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-danger bg-opacity-10 rounded-3 p-2">
+            <div class="fs-5 fw-bold text-danger">{{ medicine_summary.missed }}</div>
+            <div class="small text-muted">Missed</div>
+          </div>
+        </div>
+      </div>
+      <div class="small fw-semibold text-muted mb-2">Today's Schedule</div>
+      {% for sched in medicine_summary.schedules[:3] %}
+      <div class="d-flex justify-content-between align-items-center border-bottom py-2 small">
+        <div>
+          <div class="fw-semibold text-navy">{{ sched.medicine.name }}</div>
+          <div class="text-muted">{{ sched.scheduled_datetime.strftime('%H:%M') }} &middot; {{ sched.medicine.dosage }}</div>
+        </div>
+        <span class="badge {% if sched.status == 'taken' %}bg-success{% elif sched.status == 'missed' %}bg-danger{% elif sched.status == 'due' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+          {{ sched.status|title }}
+        </span>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No medicines scheduled for today.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Device Overview -->
+  <div class="col-lg-4">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-robot text-teal me-2"></i>Exoskeleton Device</h6>
+        <a href="{{ url_for('devices.index') }}" class="small text-teal text-decoration-none">Telemetry &rarr;</a>
+      </div>
+      {% if device %}
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <div class="fw-bold text-navy small">{{ device.name }}</div>
+          <div class="text-muted" style="font-size:0.78rem;">ID: <code>{{ device.device_uid }}</code></div>
+        </div>
+        <span class="badge {% if device.connection_status == 'online' %}badge-live{% else %}badge-sim{% endif %}">
+          {{ device.connection_status|title }}
+        </span>
+      </div>
+      <div class="mb-2">
+        <div class="d-flex justify-content-between small mb-1">
+          <span>Battery Level</span>
+          <strong>{{ device.battery_percentage|round(0)|int }}% ({{ device.battery_voltage }} V)</strong>
+        </div>
+        <div class="progress" style="height:8px;">
+          <div class="progress-bar bg-teal-gradient" style="width: {{ device.battery_percentage or 0 }}%;"></div>
+        </div>
+      </div>
+      <div class="small text-muted mt-3">
+        <div><strong>Connection Type:</strong> {{ device.connection_type|upper if device.connection_type else 'SIMULATED' }}{% if device.bluetooth_device_name %} ({{ device.bluetooth_device_name }}){% endif %}</div>
+        <div><strong>Motor Status:</strong> {{ device.motor_status }}</div>
+        <div><strong>Sensor Status:</strong> {{ device.sensor_status }}</div>
+        <div><strong>Last Sync:</strong> {{ device.last_sync_at.strftime('%Y-%m-%d %H:%M UTC') if device.last_sync_at else 'Never' }}</div>
+      </div>
+      <div class="mt-3">
+        <a href="{{ url_for('devices.index') }}" class="btn btn-outline-navy btn-sm w-100 border">
+          <i class="fa-brands fa-bluetooth-b text-primary me-1"></i>Manage Bluetooth / Device Connection
+        </a>
+      </div>
+      {% else %}
+      <p class="small text-muted">No exoskeleton unit assigned yet. An administrator can register an ESP32 device.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- INTERACTIVE CHARTS -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy mb-0">Heart Rate Trend (BPM)</h6>
+        <span class="badge badge-sim">Includes Sample Data</span>
+      </div>
+      <div class="chart-container"><canvas id="dashHrChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="med-card p-3 p-md-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy mb-0">Blood Pressure Trend (mmHg)</h6>
+        <span class="badge badge-sim">Includes Sample Data</span>
+      </div>
+      <div class="chart-container"><canvas id="dashBpChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIFICATIONS & UPCOMING APPOINTMENTS -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-bell text-teal me-2"></i>Recent Notifications &amp; Alerts</h6>
+        <a href="{{ url_for('notifications.index') }}" class="small text-teal text-decoration-none">All Alerts &rarr;</a>
+      </div>
+      {% for n in notifications %}
+      <div class="d-flex align-items-start gap-2 border-bottom py-2">
+        <span class="badge mt-1 {% if n.severity == 'critical' %}bg-danger{% elif n.severity == 'warning' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+          {{ n.category|title }}
+        </span>
+        <div class="small flex-grow-1">
+          <div class="fw-semibold text-navy">{{ n.title }}</div>
+          <div class="text-muted">{{ n.description }}</div>
+        </div>
+        <span class="text-muted" style="font-size:0.72rem;">{{ n.created_at.strftime('%b %d %H:%M') }}</span>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No recent notifications.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="med-card p-3 p-md-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-calendar-check text-teal me-2"></i>Upcoming Appointments</h6>
+        <a href="{{ url_for('appointments.index') }}" class="small text-teal text-decoration-none">Manage &rarr;</a>
+      </div>
+      {% for appt in upcoming_appointments %}
+      <div class="p-3 rounded-3 bg-light mb-2">
+        <div class="fw-bold text-navy small">Dr. {{ appt.doctor_name }}</div>
+        <div class="small text-teal fw-semibold">{{ appt.appointment_date.isoformat() }} at {{ appt.appointment_time.strftime('%H:%M') }}</div>
+        <div class="small text-muted">{{ appt.hospital_or_clinic }}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No upcoming appointments scheduled.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+{% if patient %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const data = {{ chart_data | tojson }};
+  MobilityCharts.renderLineChart("dashHrChart", data.hr_labels, [{
+    label: "Heart Rate (BPM)",
+    data: data.hr_values,
+    borderColor: "#dc2626",
+    backgroundColor: "rgba(220, 38, 38, 0.08)"
+  }], "BPM");
+
+  MobilityCharts.renderLineChart("dashBpChart", data.bp_labels, [
+    {
+      label: "Systolic (mmHg)",
+      data: data.bp_sys,
+      borderColor: "#2563eb",
+      backgroundColor: "rgba(37, 99, 235, 0.08)"
+    },
+    {
+      label: "Diastolic (mmHg)",
+      data: data.bp_dia,
+      borderColor: "#0d9488",
+      backgroundColor: "rgba(13, 148, 136, 0.08)"
+    }
+  ], "mmHg");
+});
+</script>
+{% endif %}
+{% endblock %}

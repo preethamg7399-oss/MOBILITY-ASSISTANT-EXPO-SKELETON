@@ -1,0 +1,226 @@
+:root {
+  --navy-950: #07162b;
+  --navy-900: #0b1f3a;
+  --navy-800: #112d52;
+  --teal-600: #0d9488;
+  --teal-500: #14b8a6;
+  --blue-600: #2563eb;
+  --blue-50: #ebf4ff;
+  --bg-canvas: #f4f7fb;
+  --border-subtle: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --sidebar-width: 268px;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-main);
+  overflow-x: hidden;
+}
+
+/* Brand & Gradients */
+.bg-navy-gradient {
+  background: linear-gradient(135deg, var(--navy-950) 0%, var(--navy-900) 55%, #0f3a4a 100%);
+}
+
+.bg-teal-gradient {
+  background: linear-gradient(135deg, var(--teal-600) 0%, #0f766e 100%);
+}
+
+.text-navy {
+  color: var(--navy-900) !important;
+}
+
+.text-teal {
+  color: var(--teal-600) !important;
+}
+
+.btn-navy {
+  background-color: var(--navy-900);
+  border-color: var(--navy-900);
+  color: #fff;
+}
+.btn-navy:hover {
+  background-color: var(--navy-800);
+  border-color: var(--navy-800);
+  color: #fff;
+}
+
+.btn-teal {
+  background-color: var(--teal-600);
+  border-color: var(--teal-600);
+  color: #fff;
+}
+.btn-teal:hover {
+  background-color: #0f766e;
+  border-color: #0f766e;
+  color: #fff;
+}
+
+/* App Shell Layout */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-sidebar {
+  width: var(--sidebar-width);
+  background: linear-gradient(180deg, var(--navy-950) 0%, var(--navy-900) 100%);
+  color: #e2e8f0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1040;
+  transition: transform 0.25s ease;
+}
+
+.app-main {
+  flex: 1;
+  margin-left: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-topbar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.75rem 1.5rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.sidebar-nav .nav-link {
+  color: #cbd5e1;
+  border-radius: 10px;
+  padding: 0.62rem 0.9rem;
+  margin-bottom: 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.sidebar-nav .nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.sidebar-nav .nav-link.active {
+  background: linear-gradient(90deg, var(--teal-600), #0284c7);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(7, 22, 43, 0.55);
+  z-index: 1035;
+}
+
+@media (max-width: 991.98px) {
+  .app-sidebar {
+    transform: translateX(-100%);
+  }
+  .app-sidebar.show {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop.show {
+    display: block;
+  }
+  .app-main {
+    margin-left: 0;
+  }
+}
+
+/* Cards & Metrics */
+.med-card {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.med-card:hover {
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+}
+
+.kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+.badge-sim {
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.badge-manual {
+  background-color: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.badge-live {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+
+.disclaimer-banner {
+  background: linear-gradient(90deg, #eff6ff 0%, #f0fdfa 100%);
+  border: 1px solid #bae6fd;
+  border-left: 4px solid var(--teal-600);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-size: 0.86rem;
+  color: #1e3a8a;
+}
+
+.chart-container {
+  position: relative;
+  height: 240px;
+  width: 100%;
+}
+
+/* Landing page hero */
+.hero-section {
+  background: radial-gradient(circle at top right, rgba(20, 184, 166, 0.18), transparent 45%),
+              linear-gradient(135deg, var(--navy-950) 0%, var(--navy-900) 60%, #103b54 100%);
+  color: #ffffff;
+}
+
+.feature-pill {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}

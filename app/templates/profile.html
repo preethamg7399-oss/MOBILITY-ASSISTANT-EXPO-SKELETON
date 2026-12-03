@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Profile – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}User &amp; Patient Profile{% endblock %}
+{% block page_subheading %}Manage Personal Contact, Emergency &amp; Mobility Details{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="med-card p-4">
+      <form method="POST">
+        {{ form.hidden_tag() }}
+        <h6 class="fw-bold text-navy mb-3">Account Information</h6>
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Full Name</label>
+            {{ form.full_name(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email (Read-Only)</label>
+            <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Phone Number</label>
+            {{ form.phone_number(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Emergency Contact</label>
+            {{ form.emergency_contact(class="form-control") }}
+          </div>
+        </div>
+
+        {% if patient %}
+        <h6 class="fw-bold text-navy mb-3">Patient Healthcare &amp; Mobility Profile</h6>
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Blood Group</label>
+            {{ form.blood_group(class="form-control") }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Height (cm)</label>
+            {{ form.height_cm(class="form-control") }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Weight (kg)</label>
+            {{ form.weight_kg(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Mobility Level</label>
+            {{ form.mobility_level(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Supervising Physician</label>
+            {{ form.physician_name(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Physician Contact</label>
+            {{ form.physician_contact(class="form-control") }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Mobility / Rehab Context</label>
+            {{ form.primary_condition(class="form-control", rows=2) }}
+          </div>
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-navy">Save Profile Changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block public_content %}
+<div class="container py-5 text-center">
+  <h1 class="display-4 fw-bold text-navy">500</h1>
+  <p class="lead">An unexpected server error occurred. Please try again.</p>
+  <a href="{{ url_for('auth.landing') }}" class="btn btn-navy">Return Home</a>
+</div>
+{% endblock %}

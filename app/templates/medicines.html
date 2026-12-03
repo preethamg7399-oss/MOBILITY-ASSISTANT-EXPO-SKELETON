@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Medicines – MOBILITY ASSISTANT{% endblock %}
+{% block page_heading %}Medicine Reminder Module{% endblock %}
+{% block page_subheading %}Manage Prescribed Schedules, Track Doses &amp; Enable Reminders{% endblock %}
+
+{% block content %}
+{% if not patient %}
+<div class="med-card p-4">No patient profile assigned.</div>
+{% else %}
+
+<div class="disclaimer-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <strong>Prescription Notice:</strong> This platform tracks medicines entered by the patient or caregiver and does not independently prescribe medications or alter prescribed dosages.
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span id="browserNotifStatus" class="small fw-semibold"></span>
+    <button type="button" id="enableBrowserNotifBtn" class="btn btn-sm btn-outline-primary">
+      <i class="fa-regular fa-bell me-1"></i>Enable Browser Reminders
+    </button>
+  </div>
+</div>
+
+<!-- TODAY'S SCHEDULE -->
+<div class="med-card p-4 mb-4">
+  <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-clock text-teal me-2"></i>Today's Medicine Schedule</h6>
+  <div class="table-responsive">
+    <table class="table align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Scheduled Time</th>
+          <th>Medicine</th>
+          <th>Dosage</th>
+          <th>Food Instructions</th>
+          <th>Status</th>
+          <th>Taken At</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in schedules %}
+        <tr>
+          <td class="fw-bold text-navy">{{ s.scheduled_datetime.strftime('%H:%M') }}</td>
+          <td class="fw-semibold">{{ s.medicine.name }}</td>
+          <td>{{ s.medicine.dosage }}</td>
+          <td>{{ s.medicine.food_instructions or '-' }}</td>
+          <td>
+            <span class="badge {% if s.status == 'taken' %}bg-success{% elif s.status == 'missed' %}bg-danger{% elif s.status == 'due' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+              {{ s.status|title }}
+            </span>
+          </td>
+          <td>{{ s.taken_at.strftime('%H:%M UTC') if s.taken_at else '-' }}</td>
+          <td class="text-end">
+            <form method="POST" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="update_status">
+              <input type="hidden" name="schedule_id" value="{{ s.id }}">
+              <input type="hidden" name="status" value="taken">
+              <button type="submit" class="btn btn-success btn-sm" {% if s.status == 'taken' %}disabled{% endif %}>
+                <i class="fa-solid fa-check me-1"></i>Mark Taken
+              </button>
+            </form>
+            <form method="POST" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="update_status">
+              <input type="hidden" name="schedule_id" value="{{ s.id }}">
+              <input type="hidden" name="status" value="missed">
+              <button type="submit" class="btn btn-outline-danger btn-sm">Missed</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted">No scheduled doses for today.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ADD MEDICINE + ACTIVE MEDICINES LIST -->
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-capsules text-teal me-2"></i>Add Medicine</h6>
+      <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Medicine Name</label>
+          <input type="text" class="form-control" name="name" required placeholder="e.g., Vitamin D3">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Dosage</label>
+            <input type="text" class="form-control" name="dosage" required placeholder="e.g., 500 mg">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Frequency</label>
+            <select class="form-select" name="frequency">
+              <option>Once daily</option>
+              <option>Twice daily</option>
+              <option>Three times daily</option>
+              <option>As directed</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Scheduled Time(s) (24h)</label>
+            <input type="text" class="form-control" name="scheduled_time" value="08:00" placeholder="08:00, 20:00">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Food Instructions</label>
+            <select class="form-select" name="food_instructions">
+              <option>After meal</option>
+              <option>Before meal</option>
+              <option>With food</option>
+              <option>Independent of food</option>
+            </select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Start Date</label>
+            <input type="date" class="form-control" name="start_date" value="{{ today_str }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">End Date (Optional)</label>
+            <input type="date" class="form-control" name="end_date">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Instructions</label>
+          <textarea class="form-control" name="instructions" rows="2" placeholder="Additional physician guidance"></textarea>
+        </div>
+        <button type="submit" class="btn btn-navy w-100">Add to Schedule</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-3">Registered Medicines</h6>
+      {% for m in medicines %}
+      <div class="border rounded-3 p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="fw-bold text-navy">{{ m.name }} <span class="badge bg-light text-navy border">{{ m.dosage }}</span></div>
+            <div class="small text-muted">{{ m.frequency }} at <strong>{{ m.scheduled_time }}</strong> &middot; {{ m.food_instructions }}</div>
+            <div class="small text-muted">Period: {{ m.start_date.isoformat() }}{% if m.end_date %} to {{ m.end_date.isoformat() }}{% endif %}</div>
+            {% if m.instructions %}<div class="small mt-1">{{ m.instructions }}</div>{% endif %}
+          </div>
+          <form method="POST" onsubmit="return confirm('Remove this medicine?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="medicine_id" value="{{ m.id }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-trash"></i></button>
+          </form>
+        </div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No medicines registered yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
