@@ -9,11 +9,16 @@ from app.models import (
     Appointment,
     Device,
     Notification,
+    Patient,
+    EmergencyAlert,
+    TransmissionQueueItem,
+    NetworkEvent,
     utcnow,
 )
 from app.services.auth_service import resolve_active_patient, get_accessible_patients
 from app.services.activity_service import summarize_patient_activity
 from app.services.reminder_service import sync_patient_reminders
+from app.services.privops_service import log_access
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -33,10 +38,22 @@ def index():
     accessible_patients = get_accessible_patients(current_user)
 
     if not patient:
+        all_devices = Device.query.all()
+        connected_cnt = sum(1 for d in all_devices if d.connection_status == "online")
+        calleton_stats = {
+            "total_patients": Patient.query.count(),
+            "total_devices": len(all_devices),
+            "connected_devices": connected_cnt,
+            "offline_devices": len(all_devices) - connected_cnt,
+            "active_emergencies": EmergencyAlert.query.filter_by(remote_delivery_status="pending").count(),
+            "pending_records": TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").count(),
+            "recent_network_events": NetworkEvent.query.order_by(NetworkEvent.created_at.desc()).limit(5).all(),
+        }
         return render_template(
             "dashboard.html",
             patient=None,
             accessible_patients=accessible_patients,
+            calleton_stats=calleton_stats,
             vitals={},
             activity_summary=None,
             medicine_summary={},
@@ -125,10 +142,31 @@ def index():
         "activity_steps": activity_summary["weekly"]["steps_series"],
     }
 
+    all_devices = Device.query.all()
+    connected_cnt = sum(1 for d in all_devices if d.connection_status == "online")
+    calleton_stats = {
+        "total_patients": Patient.query.count(),
+        "total_devices": len(all_devices),
+        "connected_devices": connected_cnt,
+        "offline_devices": len(all_devices) - connected_cnt,
+        "active_emergencies": EmergencyAlert.query.filter_by(remote_delivery_status="pending").count(),
+        "pending_records": TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").count(),
+        "recent_network_events": NetworkEvent.query.order_by(NetworkEvent.created_at.desc()).limit(5).all(),
+    }
+
+    log_access(
+        user=current_user,
+        action="view_dashboard",
+        resource=f"patient:{patient.id}",
+        status="allowed",
+        patient_id=patient.id,
+    )
+
     return render_template(
         "dashboard.html",
         patient=patient,
         accessible_patients=accessible_patients,
+        calleton_stats=calleton_stats,
         vitals=vitals,
         activity_summary=activity_summary,
         medicine_summary=medicine_summary,

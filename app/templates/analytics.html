@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Performance Analytics – CALLETON{% endblock %}
+{% block page_heading %}WINS Performance Analytics{% endblock %}
+{% block page_subheading %}Reproducible Simulation Comparison: FIFO vs. Fixed Priority vs. WINS{% endblock %}
+
+{% block content %}
+<div class="disclaimer-banner mb-4">
+  <strong>Measured Simulation Output Only:</strong> Every chart and metric below is computed directly by running FIFO, Fixed Priority, and WINS across identical seeded network windows, packet loss, lost acknowledgements, and mid-stream emergencies.
+</div>
+
+<!-- SIMULATION RUNNER -->
+<div class="med-card p-4 mb-4">
+  <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-flask-vial text-teal me-2"></i>Run Reproducible Benchmark Comparison</h6>
+  <form method="POST" class="row g-3 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Network Failure Scenario</label>
+      <select class="form-select" name="scenario">
+        {% for sc in scenarios %}
+        <option value="{{ sc }}" {% if results.scenario == sc %}selected{% endif %}>{{ sc|replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Random Seed</label>
+      <input type="number" class="form-control" name="seed" value="{{ results.seed or 42 }}">
+    </div>
+    <div class="col-md-4">
+      <button type="submit" class="btn btn-teal w-100">
+        <i class="fa-solid fa-play me-1"></i>Run FIFO vs Fixed Priority vs WINS
+      </button>
+    </div>
+  </form>
+</div>
+
+{% set s = results.systems %}
+<!-- COMPARISON TABLE -->
+<div class="med-card p-4 mb-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold text-navy mb-0">Measured Results — Scenario: <span class="text-teal">{{ results.scenario|replace('_', ' ')|title }}</span> (Seed {{ results.seed }})</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Metric</th>
+          <th>System A: FIFO</th>
+          <th>System B: Fixed Priority</th>
+          <th class="text-teal">System C: WINS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="fw-semibold">Emergency (P0) Delivery Success Rate</td>
+          <td>{{ s.fifo.emergency_success_rate_pct }}% ({{ s.fifo.emergency_delivered }}/{{ s.fifo.emergency_count }})</td>
+          <td>{{ s.fixed_priority.emergency_success_rate_pct }}% ({{ s.fixed_priority.emergency_delivered }}/{{ s.fixed_priority.emergency_count }})</td>
+          <td class="fw-bold text-success">{{ s.wins.emergency_success_rate_pct }}% ({{ s.wins.emergency_delivered }}/{{ s.wins.emergency_count }})</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Emergency (P0) Avg Delivery Latency</td>
+          <td>{{ s.fifo.emergency_avg_latency_s ~ ' s' if s.fifo.emergency_avg_latency_s is not none else 'Undelivered' }}</td>
+          <td>{{ s.fixed_priority.emergency_avg_latency_s ~ ' s' if s.fixed_priority.emergency_avg_latency_s is not none else 'Undelivered' }}</td>
+          <td class="fw-bold text-teal">{{ s.wins.emergency_avg_latency_s ~ ' s' if s.wins.emergency_avg_latency_s is not none else 'Undelivered' }}</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Important Records (P0+P1) Delivery Ratio</td>
+          <td>{{ s.fifo.important_delivery_ratio_pct }}%</td>
+          <td>{{ s.fixed_priority.important_delivery_ratio_pct }}%</td>
+          <td class="fw-bold text-info">{{ s.wins.important_delivery_ratio_pct }}%</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Useful Payload Transmitted</td>
+          <td>{{ s.fifo.useful_payload_pct }}% ({{ s.fifo.useful_payload_bytes }} B)</td>
+          <td>{{ s.fixed_priority.useful_payload_pct }}% ({{ s.fixed_priority.useful_payload_bytes }} B)</td>
+          <td class="fw-bold">{{ s.wins.useful_payload_pct }}% ({{ s.wins.useful_payload_bytes }} B)</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Recovery Performance (Total Acked)</td>
+          <td>{{ s.fifo.recovery_rate_pct }}%</td>
+          <td>{{ s.fixed_priority.recovery_rate_pct }}%</td>
+          <td class="fw-bold text-success">{{ s.wins.recovery_rate_pct }}%</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Duplicate Records Created / Blocked</td>
+          <td class="text-warning">{{ s.fifo.duplicates_created }} created</td>
+          <td class="text-warning">{{ s.fixed_priority.duplicates_created }} created</td>
+          <td class="text-success">{{ s.wins.duplicates_created }} created / {{ s.wins.duplicates_blocked }} blocked</td>
+        </tr>
+        <tr>
+          <td class="fw-semibold">Data Loss / Unacknowledged Rate</td>
+          <td>{{ s.fifo.data_loss_pct }}%</td>
+          <td>{{ s.fixed_priority.data_loss_pct }}%</td>
+          <td class="fw-bold">{{ s.wins.data_loss_pct }}%</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-2">Delivery Ratios &amp; Recovery (%)</h6>
+      <div class="chart-container"><canvas id="benchRatioChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="med-card p-4">
+      <h6 class="fw-bold text-navy mb-2">Emergency (P0) Avg Latency (Lower is Faster)</h6>
+      <div class="chart-container"><canvas id="benchLatencyChart"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const s = {{ results.systems | tojson }};
+  MobilityCharts.renderGroupedBarChart(
+    "benchRatioChart",
+    ["Emergency P0 Success %", "Important P0+P1 %", "Useful Payload %", "Overall Recovery %"],
+    [
+      {
+        label: "FIFO",
+        data: [s.fifo.emergency_success_rate_pct, s.fifo.important_delivery_ratio_pct, s.fifo.useful_payload_pct, s.fifo.recovery_rate_pct],
+        backgroundColor: "#64748b"
+      },
+      {
+        label: "Fixed Priority",
+        data: [s.fixed_priority.emergency_success_rate_pct, s.fixed_priority.important_delivery_ratio_pct, s.fixed_priority.useful_payload_pct, s.fixed_priority.recovery_rate_pct],
+        backgroundColor: "#38bdf8"
+      },
+      {
+        label: "WINS",
+        data: [s.wins.emergency_success_rate_pct, s.wins.important_delivery_ratio_pct, s.wins.useful_payload_pct, s.wins.recovery_rate_pct],
+        backgroundColor: "#14b8a6"
+      }
+    ],
+    "%"
+  );
+
+  MobilityCharts.renderBarChart(
+    "benchLatencyChart",
+    ["FIFO", "Fixed Priority", "WINS"],
+    "Avg P0 Latency (s)",
+    [
+      s.fifo.emergency_avg_latency_s || 0,
+      s.fixed_priority.emergency_avg_latency_s || 0,
+      s.wins.emergency_avg_latency_s || 0
+    ],
+    "#f59e0b"
+  );
+});
+</script>
+{% endblock %}
+

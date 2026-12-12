@@ -9,6 +9,7 @@ from app.routes.devices import devices_bp
 from app.routes.notifications import notifications_bp
 from app.routes.admin import admin_bp
 from app.routes.api import api_bp
+from app.routes.calleton import calleton_bp
 
 
 def register_blueprints(app):
@@ -24,5 +25,6 @@ def register_blueprints(app):
         notifications_bp,
         admin_bp,
         api_bp,
+        calleton_bp,
     ):
         app.register_blueprint(bp)

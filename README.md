@@ -1,14 +1,15 @@
-# MOBILITY ASSISTANT – AUTO EXPO CALLETON
+# CALLETON – Intelligent Assistive Mobility, Health Monitoring & Offline Communication Platform
 
-**Tagline:** *"Empowering Independent Movement Through Intelligent Mobility Assistance and Connected Healthcare."*
-
-**Technical Description:** AI-Assisted Exoskeleton with Connected Healthcare Software.
+**Modules:**
+1. **CALLETON** — Assistive mobility, patient vitals, sensor validation, local offline emergency warnings, and multi-device exoskeleton monitoring (`EXO-001`, `EXO-002`).
+2. **WINS (Window Intelligence and Network Scheduling System)** — Offline-first SQLite buffering, 5-level multi-factor priority scheduling (`P0–P4`), adaptive chunk transmission, chunk-boundary emergency preemption, smart summary packaging, flood control, and idempotent ACK recovery without future-window knowledge.
+3. **PRIVOPS** — Role-based access control (`doctor`, `caregiver`, `patient`, `admin`), SHA-256 device authentication, sequence-number replay detection, and patient access audit logging.
 
 ---
 
 ## 1. Overview & Safety Boundaries
 
-**MOBILITY ASSISTANT – AUTO EXPO CALLETON** is a full-stack healthcare and wearable mobility-assistance software platform built with **Flask**, **SQLAlchemy**, **Bootstrap 5**, and **Chart.js**. It manages patient profiles, vital health records, medicine schedules, medical/injury histories, appointments, activity tracking, notifications, and wearable exoskeleton monitoring.
+**CALLETON** upgrades the existing Mobility Assistant platform using **Flask + FastAPI + SQLAlchemy + SQLite/PostgreSQL + Bootstrap 5 Dark Dashboard + Chart.js**.
 
 ### Important Clinical & Hardware Disclaimers
 - **Monitoring & Information Only:** This web platform **never** sends motor-activation commands to human-worn exoskeleton actuators. Motor safety, torque limits, joint limits, and emergency stops operate exclusively on the physical embedded controller (ESP32).
@@ -90,14 +91,20 @@ cp .env.example .env
 ```
 
 ### Step 3: Run the Application
+Run the main web dashboard & REST platform:
 ```bash
 python run.py
 ```
-By default, the server starts at `http://127.0.0.1:5000`, initializes the SQLite database in `instance/mobility_assistant.db`, and seeds sample demonstration accounts on first launch.
+And optionally run the companion **FastAPI** REST server (`http://127.0.0.1:8000/docs`) sharing the same SQLite/PostgreSQL database:
+```bash
+uvicorn app.fastapi_server:fastapi_app --host 127.0.0.1 --port 8000
+```
+By default, the web server starts at `http://127.0.0.1:5000`, initializes the database, and seeds sample demonstration accounts on first launch.
 
 ### Demo Evaluation Accounts
 | Role | Email | Password |
 | :--- | :--- | :--- |
+| Doctor | `doctor@calleton.demo` | `Doctor@123` |
 | Patient | `patient@calleton.demo` | `Patient@123` |
 | Caregiver | `caregiver@calleton.demo` | `Caregiver@123` |
 | Admin | `admin@calleton.demo` | `Admin@123` |

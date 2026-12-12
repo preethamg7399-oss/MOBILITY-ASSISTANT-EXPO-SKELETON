@@ -16,6 +16,10 @@ from app.models import (
     Device,
     DeviceReading,
     Notification,
+    TransmissionQueueItem,
+    DeliveryAcknowledgement,
+    AccessLog,
+    EmergencyAlert,
     utcnow,
 )
 from app.services.auth_service import can_access_patient, resolve_active_patient
@@ -26,6 +30,12 @@ from app.services.alert_service import (
 )
 from app.services.reminder_service import ensure_schedules_for_medicine, sync_patient_reminders
 from app.services.device_service import validate_esp32_reading
+from app.services.privops_service import log_access, validate_device_message
+from app.services.calleton_service import trigger_local_emergency, validate_and_process_vital
+from app.wins.storage import enqueue_record
+from app.wins.engine import WinsEngine, WinsServerReceiver
+from app.wins.simulator import NetworkSimulator
+from app.wins.benchmark import run_comparison_benchmark
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 csrf.exempt(api_bp)
@@ -49,8 +59,16 @@ def _resolve_target_patient(requested_id=None):
         except (TypeError, ValueError):
             return None, (jsonify({"error": "Invalid patient_id."}), 400)
         if not can_access_patient(current_user, pid):
+            log_access(
+                user=current_user,
+                action="unauthorized_patient_access",
+                resource=request.path,
+                status="denied",
+                patient_id=pid,
+                details=f"Role {current_user.role} blocked from patient {pid}",
+            )
             return None, (jsonify({"error": "Forbidden: cannot access this patient's private data."}), 403)
-        patient = Patient.query.get(pid)
+        patient = db.session.get(Patient, pid)
         if not patient:
             return None, (jsonify({"error": "Patient not found."}), 404)
         return patient, None
@@ -264,24 +282,22 @@ def _authenticate_esp32_device(data: dict) -> tuple[Device | None, tuple | None]
         if auth_header.startswith("Bearer "):
             raw_key = auth_header.split(" ", 1)[1].strip()
 
-    if not device_uid or not raw_key:
-        return None, (jsonify({"error": "Missing device credentials (X-Device-ID and X-Device-Key)."}), 401)
-
-    device = Device.query.filter_by(device_uid=str(device_uid).strip().upper()).first()
-    if not device or not device.verify_api_key(raw_key):
-        return None, (jsonify({"error": "Invalid device ID or API key."}), 401)
-
-    if not device.patient_id:
-        return None, (jsonify({"error": "Device is not assigned to a patient profile."}), 403)
-
+    req_pid = None
     if data.get("patient_id") is not None:
         try:
             req_pid = int(data["patient_id"])
         except (TypeError, ValueError):
             return None, (jsonify({"error": "Invalid patient_id in payload."}), 400)
-        if req_pid != device.patient_id:
-            return None, (jsonify({"error": "Device is not authorized for the specified patient_id."}), 403)
 
+    seq_num = data.get("sequence_number")
+    device, err_msg, code = validate_device_message(
+        device_uid=device_uid,
+        raw_key=raw_key,
+        sequence_number=seq_num,
+        requested_patient_id=req_pid,
+    )
+    if err_msg:
+        return None, (jsonify({"error": err_msg}), code)
     return device, None
 
 
@@ -821,3 +837,118 @@ def api_check_reminders():
         "due_reminders": sync_data["due_reminders"],
         "unread_count": unread,
     }), 200
+
+
+# -------------------- WINS, CALLETON & PRIVOPS APIs --------------------
+
+@api_bp.route("/wins/status", methods=["GET"])
+@api_login_required
+def api_wins_status():
+    pending = TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").all()
+    acks = DeliveryAcknowledgement.query.order_by(DeliveryAcknowledgement.server_received_at.desc()).limit(25).all()
+    return jsonify({
+        "pending_count": len(pending),
+        "acknowledged_count": DeliveryAcknowledgement.query.count(),
+        "duplicates_blocked": sum(a.duplicate_attempts_blocked for a in DeliveryAcknowledgement.query.all()),
+        "pending_items": [p.to_dict() for p in pending],
+        "recent_acknowledgements": [a.to_dict() for a in acks],
+    }), 200
+
+
+@api_bp.route("/wins/enqueue", methods=["POST"])
+@api_login_required
+def api_wins_enqueue():
+    data = request.get_json(silent=True) or {}
+    patient, err = _resolve_target_patient(data.get("patient_id"))
+    if err:
+        return err
+    dev = Device.query.filter_by(patient_id=patient.id).first()
+    item, suppressed = enqueue_record(
+        device_uid=(data.get("device_uid") or (dev.device_uid if dev else f"PAT-{patient.id}")),
+        device_id=dev.id if dev else None,
+        patient_id=patient.id,
+        record_type=data.get("record_type") or "health_reading",
+        priority=data.get("priority") or "P2",
+        payload=data.get("payload") if isinstance(data.get("payload"), dict) else {"note": "queued"},
+        record_uid=data.get("record_uid"),
+        deadline_seconds=data.get("deadline_seconds"),
+        fingerprint=data.get("fingerprint"),
+    )
+    return jsonify({
+        "suppressed_by_flood_control": suppressed,
+        "item": item.to_dict() if item else None,
+    }), 201
+
+
+@api_bp.route("/wins/ingest", methods=["POST"])
+def api_wins_ingest():
+    """Idempotent server receiver for WINS delivery with device authentication."""
+    data = request.get_json(silent=True) or {}
+    device, err = _authenticate_esp32_device(data)
+    if err:
+        return err
+    record_uid = (data.get("record_uid") or "").strip()
+    if not record_uid:
+        return jsonify({"error": "record_uid is required."}), 400
+    payload = data.get("payload") or {}
+    encoded_bytes = len(json.dumps(payload).encode("utf-8"))
+    ack = WinsServerReceiver.receive_record(
+        record_uid=record_uid,
+        device_uid=device.device_uid,
+        record_type=data.get("record_type") or "health_reading",
+        priority=data.get("priority") or "P2",
+        received_bytes=encoded_bytes,
+    )
+    return jsonify(ack), 200
+
+
+@api_bp.route("/wins/sync", methods=["POST"])
+@api_login_required
+def api_wins_sync():
+    data = request.get_json(silent=True) or {}
+    net = NetworkSimulator(seed=int(data.get("seed", 42)), scenario=data.get("scenario", "short_windows"), total_duration_s=25.0)
+    net.set_manual_connection(True)
+    engine = WinsEngine(initial_kbps=float(data.get("initial_kbps", 22.0)))
+    stats = engine.run_transmission_cycle(net, session_id="api-sync", max_chunks=int(data.get("max_chunks", 30)))
+    return jsonify(stats), 200
+
+
+@api_bp.route("/analytics/compare", methods=["POST"])
+@api_login_required
+def api_analytics_compare():
+    data = request.get_json(silent=True) or {}
+    results = run_comparison_benchmark(
+        seed=int(data.get("seed", 42)),
+        scenario=data.get("scenario", "emergency_preemption"),
+    )
+    return jsonify(results), 200
+
+
+@api_bp.route("/calleton/emergency", methods=["POST"])
+@api_login_required
+def api_calleton_emergency():
+    data = request.get_json(silent=True) or {}
+    patient, err = _resolve_target_patient(data.get("patient_id"))
+    if err:
+        return err
+    dev = Device.query.filter_by(patient_id=patient.id).first()
+    alert = trigger_local_emergency(
+        patient=patient,
+        alert_type=data.get("alert_type") or "manual_sos",
+        message=data.get("message") or "Emergency SOS triggered",
+        reason=data.get("reason") or "API emergency trigger",
+        device=dev,
+        severity="P0",
+        is_simulated=bool(data.get("is_simulated", True)),
+    )
+    return jsonify({"alert": alert.to_dict()}), 201
+
+
+@api_bp.route("/privops/logs", methods=["GET"])
+@api_login_required
+def api_privops_logs():
+    if current_user.role == "admin":
+        logs = AccessLog.query.order_by(AccessLog.created_at.desc()).limit(50).all()
+    else:
+        logs = AccessLog.query.filter_by(user_id=current_user.id).order_by(AccessLog.created_at.desc()).limit(50).all()
+    return jsonify({"access_logs": [l.to_dict() for l in logs]}), 200

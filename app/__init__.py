@@ -42,8 +42,8 @@ def create_app(config_name: str | None = None) -> Flask:
             unread_count = Notification.query.filter_by(user_id=current_user.id, is_read=False).count()
         return {
             "unread_notifications_count": unread_count,
-            "brand_name": "MOBILITY ASSISTANT",
-            "brand_subtitle": "AUTO EXPO CALLETON",
+            "brand_name": "CALLETON",
+            "brand_subtitle": "Intelligent Assistive Mobility & WINS",
         }
 
     @app.errorhandler(403)
@@ -90,6 +90,19 @@ def _ensure_device_bluetooth_columns() -> None:
     if "bluetooth_connected_at" not in existing:
         dt_type = "TIMESTAMP" if db.engine.dialect.name == "postgresql" else "DATETIME"
         statements.append(f"ALTER TABLE devices ADD COLUMN bluetooth_connected_at {dt_type}")
+    if "temperature_c" not in existing:
+        statements.append("ALTER TABLE devices ADD COLUMN temperature_c FLOAT DEFAULT 35.8")
+    if "vibration_level" not in existing:
+        statements.append("ALTER TABLE devices ADD COLUMN vibration_level FLOAT DEFAULT 0.18")
+    if "fault_status" not in existing:
+        statements.append("ALTER TABLE devices ADD COLUMN fault_status VARCHAR(80) NOT NULL DEFAULT 'Normal'")
+    if "charging_status" not in existing:
+        statements.append("ALTER TABLE devices ADD COLUMN charging_status VARCHAR(40) NOT NULL DEFAULT 'Discharging (In Use)'")
+    if "last_sequence_number" not in existing:
+        statements.append("ALTER TABLE devices ADD COLUMN last_sequence_number INTEGER NOT NULL DEFAULT 0")
+    if "is_active" not in existing:
+        bool_default = "TRUE" if db.engine.dialect.name == "postgresql" else "1"
+        statements.append(f"ALTER TABLE devices ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT {bool_default}")
 
     if statements:
         for stmt in statements:

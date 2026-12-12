@@ -1,15 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Exoskeleton Device – MOBILITY ASSISTANT{% endblock %}
-{% block page_heading %}Exoskeleton Device{% endblock %}
-{% block page_subheading %}AUTO EXPO CALLETON EXOSKELETON – Bluetooth Connection &amp; Monitoring{% endblock %}
+{% block title %}Device Monitoring – CALLETON{% endblock %}
+{% block page_heading %}Device Monitoring{% endblock %}
+{% block page_subheading %}CALLETON Exoskeletons – Battery, Temperature, Vibration, Faults &amp; Bluetooth Connection{% endblock %}
 
 {% block content %}
 <div class="alert alert-warning border-warning d-flex align-items-center gap-2 mb-4 small">
   <i class="fa-solid fa-triangle-exclamation fs-5"></i>
   <div>
-    <strong>Monitoring Only:</strong> This website displays device status and joint angles only. Motor safety and actuator controls remain strictly on the physical exoskeleton controller.
+    <strong>Monitoring Only:</strong> This website displays device status, faults, and joint angles only. Motor safety and actuator controls remain strictly on the physical controller.
   </div>
 </div>
+
+{% if all_devices|length > 1 %}
+<div class="med-card p-3 mb-4 d-flex flex-wrap align-items-center gap-2">
+  <span class="small fw-semibold text-muted me-2">Registered Devices:</span>
+  {% for d in all_devices %}
+  <a href="{{ url_for('devices.index', device_uid=d.device_uid) }}" class="btn btn-sm {% if device and d.id == device.id %}btn-teal{% else %}btn-outline-navy{% endif %}">
+    <code>{{ d.device_uid }}</code> · {{ d.connection_status|title }}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
 
 {% if not device %}
 <div class="med-card p-4 text-center">
@@ -18,12 +29,12 @@
 </div>
 {% else %}
 
-<div class="row g-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}">
+<div class="row g-4 mb-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}">
   <div class="col-lg-5">
     <div class="med-card p-4 h-100 text-center">
-      <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Exoskeleton Schematic" class="img-fluid mb-3" style="max-height:330px;">
+      <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Exoskeleton Schematic" class="img-fluid mb-3" style="max-height:310px;">
       <div class="small text-muted">
-        Covers waist, hips, thighs, knees, lower legs, and foot supports.<br>
+        Assigned Patient: <strong>{{ device.patient.user.full_name if device.patient and device.patient.user else 'Unassigned' }}</strong><br>
         <strong>4 Active Actuators:</strong> Left/Right Hip &amp; Knee &middot; <strong>Ankles:</strong> Passive.
       </div>
     </div>
@@ -34,7 +45,7 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h5 class="fw-bold text-navy mb-0">{{ device.name }}</h5>
-          <div class="small text-muted">Device ID: <code>{{ device.device_uid }}</code></div>
+          <div class="small text-muted">Device ID: <code>{{ device.device_uid }}</code> &middot; Firmware: {{ device.firmware_version }}</div>
         </div>
         <span id="bleConnStateBadge" class="badge {% if device.connection_status == 'online' %}badge-live{% elif device.connection_status == 'offline' %}bg-secondary{% else %}badge-sim{% endif %} px-3 py-2">
           {% if device.connection_status == 'online' and device.connection_type == 'bluetooth' %}
@@ -42,37 +53,39 @@
           {% elif device.connection_status == 'online' %}
             Device Online
           {% elif device.connection_status == 'offline' %}
-            Not Connected
+            Offline
           {% else %}
-            Sample Demo Data
+            Simulated Mode
           {% endif %}
         </span>
       </div>
 
       <div class="row g-3 small mb-3">
-        <div class="col-md-4">
+        <div class="col-6 col-md-4">
           <div class="p-3 bg-light rounded-3">
-            <div class="text-muted">Battery</div>
+            <div class="text-muted">Battery &amp; Charging</div>
             <div class="fs-5 fw-bold text-navy" id="deviceBatteryPctText">{{ device.battery_percentage|round(1) if device.battery_percentage else '--' }}%</div>
-            <div class="text-muted">{{ device.battery_voltage }} V</div>
+            <div class="text-muted">{{ device.battery_voltage }} V · {{ device.charging_status }}</div>
           </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-6 col-md-4">
           <div class="p-3 bg-light rounded-3">
-            <div class="text-muted">Motor Status</div>
-            <div class="fw-bold text-navy">{{ device.motor_status }}</div>
+            <div class="text-muted">Device Temp &amp; Vibration</div>
+            <div class="fs-5 fw-bold text-navy">{{ device.temperature_c|round(1) if device.temperature_c else '--' }} &deg;C</div>
+            <div class="text-muted">Vibration: {{ device.vibration_level|round(2) if device.vibration_level else '--' }} g</div>
           </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-12 col-md-4">
           <div class="p-3 bg-light rounded-3">
-            <div class="text-muted">Last Sync</div>
-            <div class="fw-bold text-navy">{{ device.last_sync_at.strftime('%H:%M:%S UTC') if device.last_sync_at else 'Never' }}</div>
+            <div class="text-muted">Fault &amp; Motor Status</div>
+            <div class="fw-bold {% if device.fault_status != 'Normal' %}text-danger{% else %}text-success{% endif %}">{{ device.fault_status }}</div>
+            <div class="text-muted">{{ device.motor_status }}</div>
           </div>
         </div>
       </div>
 
       <!-- BLUETOOTH CONNECTION -->
-      <div class="border rounded-3 p-3 bg-light">
+      <div class="border rounded-3 p-3 bg-light mb-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div class="fw-bold text-navy small">
             <i class="fa-brands fa-bluetooth-b text-primary me-1"></i> Bluetooth Connection
@@ -94,13 +107,35 @@
         </div>
         <div id="bleStatusMessage" class="small text-muted mt-1">Click "Connect via Bluetooth" to pair with your exoskeleton.</div>
       </div>
+
+      <!-- DEVICE FAULT SIMULATION (B4/B5/B6) -->
+      <div class="border rounded-3 p-3">
+        <div class="fw-bold text-navy small mb-2"><i class="fa-solid fa-wrench text-warning me-1"></i> Device Fault &amp; Safety Diagnostics (Simulated)</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for ftype, label, cls in [
+            ('low_battery', 'Low Battery (14%)', 'btn-outline-warning'),
+            ('over_temperature', 'Over-Temp (52.5°C)', 'btn-outline-danger'),
+            ('motor_fault', 'Motor Fault', 'btn-outline-danger'),
+            ('sensor_disconnect', 'Sensor Disconnect', 'btn-outline-info'),
+            ('reset_normal', 'Reset Normal', 'btn-outline-success')
+          ] %}
+          <form method="POST" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="device_uid" value="{{ device.device_uid }}">
+            <input type="hidden" name="action" value="simulate_fault">
+            <input type="hidden" name="fault_type" value="{{ ftype }}">
+            <button type="submit" class="btn {{ cls }} btn-sm">{{ label }}</button>
+          </form>
+          {% endfor %}
+        </div>
+      </div>
     </div>
 
     <!-- JOINT ANGLES & WAIST ORIENTATION -->
     <div class="med-card p-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h6 class="fw-bold text-navy mb-0">Joint Angles &amp; Waist Orientation</h6>
-        {% if device.is_simulated_mode %}<span class="badge badge-sim">Sample Data</span>{% endif %}
+        {% if device.is_simulated_mode %}<span class="badge badge-sim">Simulated Data</span>{% endif %}
       </div>
       <div class="row g-3 text-center">
         {% set joints = [
@@ -122,6 +157,29 @@
         {% endfor %}
       </div>
     </div>
+  </div>
+</div>
+
+<!-- DEVICE FAULTS & EVENTS LOG -->
+<div class="med-card p-4">
+  <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Device Faults &amp; Sensor Events</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle small mb-0">
+      <thead class="table-light"><tr><th>Timestamp</th><th>Event</th><th>Severity</th><th>Description</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for ev in device_events %}
+        <tr>
+          <td>{{ ev.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td class="fw-semibold">{{ ev.event_type|replace('_', ' ')|title }}</td>
+          <td><span class="badge {% if ev.severity == 'critical' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ ev.severity|upper }}</span></td>
+          <td>{{ ev.description }}</td>
+          <td><span class="badge {% if ev.resolved %}bg-success{% else %}bg-secondary{% endif %}">{{ 'Resolved' if ev.resolved else 'Active' }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">No device faults recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 {% endif %}

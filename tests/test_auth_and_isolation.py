@@ -94,7 +94,7 @@ def test_html_form_login_and_register(client):
         "role": "patient",
     }, follow_redirects=True)
     assert res.status_code == 200
-    assert "Main Patient Dashboard" in res.get_data(as_text=True)
+    assert "Overview Dashboard" in res.get_data(as_text=True)
 
     client.get("/logout", follow_redirects=True)
     res2 = client.post("/login", data={
@@ -103,4 +103,4 @@ def test_html_form_login_and_register(client):
         "remember_me": "y",
     }, follow_redirects=True)
     assert res2.status_code == 200
-    assert "Main Patient Dashboard" in res2.get_data(as_text=True)
+    assert "Overview Dashboard" in res2.get_data(as_text=True)

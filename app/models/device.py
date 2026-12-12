@@ -23,6 +23,12 @@ class Device(db.Model):
     battery_voltage = db.Column(db.Float, nullable=True, default=24.6)
     motor_status = db.Column(db.String(60), nullable=False, default="Standby (Monitoring Only)")
     sensor_status = db.Column(db.String(60), nullable=False, default="18 Sensors Mapped (Simulated)")
+    temperature_c = db.Column(db.Float, nullable=True, default=35.8)
+    vibration_level = db.Column(db.Float, nullable=True, default=0.18)
+    fault_status = db.Column(db.String(80), nullable=False, default="Normal")
+    charging_status = db.Column(db.String(40), nullable=False, default="Discharging (In Use)")
+    last_sequence_number = db.Column(db.Integer, nullable=False, default=0)
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
     last_sync_at = db.Column(db.DateTime, nullable=True, default=utcnow)
     is_simulated_mode = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
@@ -61,6 +67,12 @@ class Device(db.Model):
             "battery_voltage": self.battery_voltage,
             "motor_status": self.motor_status,
             "sensor_status": self.sensor_status,
+            "temperature_c": self.temperature_c,
+            "vibration_level": self.vibration_level,
+            "fault_status": self.fault_status,
+            "charging_status": self.charging_status,
+            "last_sequence_number": self.last_sequence_number,
+            "is_active": self.is_active,
             "last_sync_at": self.last_sync_at.isoformat() if self.last_sync_at else None,
             "is_simulated_mode": self.is_simulated_mode,
         }

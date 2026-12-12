@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, date, time, timedelta
 from app.extensions import db
 from app.models import (
@@ -11,9 +12,18 @@ from app.models import (
     ActivityRecord,
     Device,
     Notification,
+    DeviceEvent,
+    EmergencyAlert,
+    TransmissionQueueItem,
+    DeliveryAcknowledgement,
+    AccessLog,
+    NetworkEvent,
+    SimulationRun,
     utcnow,
 )
 from app.services.device_service import generate_simulated_telemetry
+from app.wins.storage import enqueue_record
+from app.wins.benchmark import run_comparison_benchmark
 
 
 def seed_demo_data() -> None:
@@ -22,6 +32,7 @@ def seed_demo_data() -> None:
     if the database is empty. Never overwrites existing user data.
     """
     if User.query.first() is not None:
+        ensure_calleton_seed()
         return
 
     now = utcnow()
@@ -351,3 +362,244 @@ def seed_demo_data() -> None:
     ])
 
     db.session.commit()
+    ensure_calleton_seed()
+
+
+def ensure_calleton_seed() -> None:
+    """Idempotently ensure CALLETON doctor account, multi-device EXO-002, WINS queue & benchmark data exist."""
+    now = utcnow()
+
+    doctor_user = User.query.filter_by(email="doctor@calleton.demo").first()
+    if not doctor_user:
+        doctor_user = User(
+            full_name="Dr. Vikram Rao (Doctor)",
+            email="doctor@calleton.demo",
+            role="doctor",
+            date_of_birth=date(1979, 3, 18),
+            phone_number="+91-98200-55443",
+            emergency_contact="Calleton Clinical Desk",
+        )
+        doctor_user.set_password("Doctor@123")
+        db.session.add(doctor_user)
+        db.session.flush()
+
+    first_patient = Patient.query.order_by(Patient.id.asc()).first()
+    if first_patient and doctor_user not in first_patient.caregivers:
+        first_patient.caregivers.append(doctor_user)
+
+    # Second patient & device for multi-device WINS demonstration
+    p2_user = User.query.filter_by(email="patient2@calleton.demo").first()
+    if not p2_user:
+        p2_user = User(
+            full_name="Rohan Verma",
+            email="patient2@calleton.demo",
+            role="patient",
+            date_of_birth=date(1974, 11, 2),
+            phone_number="+91-98333-77889",
+            emergency_contact="Anjali Verma (+91-98333-00119)",
+        )
+        p2_user.set_password("Patient2@123")
+        db.session.add(p2_user)
+        db.session.flush()
+
+        p2 = Patient(
+            user_id=p2_user.id,
+            blood_group="B+",
+            height_cm=168.0,
+            weight_kg=64.0,
+            mobility_level="Lower-Limb Gait Assist (Unit 2)",
+            primary_condition="Post-stroke mobility recovery (Simulated)",
+            physician_name="Dr. Vikram Rao",
+        )
+        db.session.add(p2)
+        db.session.flush()
+        p2.caregivers.append(doctor_user)
+        cg = User.query.filter_by(role="caregiver").first()
+        if cg:
+            p2.caregivers.append(cg)
+
+        db.session.add_all([
+            HealthRecord(
+                patient_id=p2.id,
+                recorded_by_user_id=p2_user.id,
+                parameter_type="heart_rate",
+                value_primary=82.0,
+                unit="BPM",
+                source="sensor_simulated",
+                is_simulated=True,
+                recorded_at=now - timedelta(minutes=15),
+            ),
+            HealthRecord(
+                patient_id=p2.id,
+                recorded_by_user_id=p2_user.id,
+                parameter_type="spo2",
+                value_primary=96.5,
+                unit="%",
+                source="sensor_simulated",
+                is_simulated=True,
+                recorded_at=now - timedelta(minutes=15),
+            ),
+            HealthRecord(
+                patient_id=p2.id,
+                recorded_by_user_id=p2_user.id,
+                parameter_type="temperature",
+                value_primary=36.8,
+                unit="C",
+                source="sensor_simulated",
+                is_simulated=True,
+                recorded_at=now - timedelta(minutes=15),
+            ),
+        ])
+    else:
+        p2 = p2_user.patient_profile
+
+    dev2 = Device.query.filter_by(device_uid="EXO-002").first()
+    if not dev2 and p2:
+        demo_key2 = "calleton-demo-exo-002-key"
+        dev2 = Device(
+            device_uid="EXO-002",
+            name="CALLETON EXOSKELETON UNIT 2",
+            patient_id=p2.id,
+            api_key_hash=Device.hash_api_key(demo_key2),
+            api_key_prefix=demo_key2[:12],
+            firmware_version="ESP32-Proto-v0.2",
+            connection_status="offline",
+            connection_type="offline",
+            battery_percentage=28.0,
+            battery_voltage=22.9,
+            temperature_c=37.4,
+            vibration_level=0.24,
+            fault_status="Offline (Buffered Locally in WINS)",
+            charging_status="Discharging",
+            motor_status="Standby (Monitoring Only)",
+            sensor_status="Offline Buffer Active",
+            last_sync_at=now - timedelta(minutes=22),
+            is_simulated_mode=True,
+        )
+        db.session.add(dev2)
+        db.session.flush()
+        generate_simulated_telemetry(dev2)
+        dev2.connection_status = "offline"
+        dev2.connection_type = "offline"
+
+    db.session.commit()
+
+    # Seed WINS queue & delivery records if empty
+    if TransmissionQueueItem.query.first() is None and first_patient:
+        dev1 = Device.query.filter_by(device_uid="EXO-001").first()
+        enqueue_record(
+            device_uid="EXO-001",
+            device_id=dev1.id if dev1 else None,
+            patient_id=first_patient.id,
+            record_type="health_reading",
+            priority="P2",
+            payload={"hr": 76, "spo2": 98, "temp_c": 36.7, "simulated": True},
+            record_uid="DEMO-P2-001",
+            deadline_seconds=120,
+        )
+        enqueue_record(
+            device_uid="EXO-002",
+            device_id=dev2.id if dev2 else None,
+            patient_id=p2.id if p2 else first_patient.id,
+            record_type="device_event",
+            priority="P1",
+            payload={"event": "low_battery_warning", "battery_pct": 28.0},
+            record_uid="DEMO-P1-001",
+            deadline_seconds=45,
+        )
+        enqueue_record(
+            device_uid="EXO-002",
+            device_id=dev2.id if dev2 else None,
+            patient_id=p2.id if p2 else first_patient.id,
+            record_type="activity_summary",
+            priority="P3",
+            payload={"activity": "walking", "steps": 620, "duration_min": 10},
+            record_uid="DEMO-P3-001",
+        )
+        enqueue_record(
+            device_uid="EXO-001",
+            device_id=dev1.id if dev1 else None,
+            patient_id=first_patient.id,
+            record_type="historical_batch",
+            priority="P4",
+            payload={"batch": "nightly_gait_archive", "samples": 24},
+            record_uid="DEMO-P4-001",
+        )
+
+        # Sample already-acknowledged item
+        ack_item, _ = enqueue_record(
+            device_uid="EXO-001",
+            device_id=dev1.id if dev1 else None,
+            patient_id=first_patient.id,
+            record_type="health_reading",
+            priority="P2",
+            payload={"hr": 74, "spo2": 98, "simulated": True},
+            record_uid="DEMO-ACK-001",
+        )
+        if ack_item:
+            ack_item.status = "acknowledged"
+            ack_item.chunks_sent = ack_item.chunks_total
+            ack_item.acknowledged_at = now - timedelta(minutes=3)
+            ack_item.selection_reason = "P2 Balanced urgency+freshness+compactness"
+            db.session.add(
+                DeliveryAcknowledgement(
+                    record_uid="DEMO-ACK-001",
+                    device_uid="EXO-001",
+                    record_type="health_reading",
+                    priority="P2",
+                    received_bytes=ack_item.payload_bytes,
+                    chunk_count=ack_item.chunks_total,
+                    server_received_at=now - timedelta(minutes=3),
+                )
+            )
+        db.session.add(
+            NetworkEvent(
+                session_id="seed",
+                event_type="window_open",
+                device_uid="EXO-001",
+                record_uid="DEMO-ACK-001",
+                details="Initial demonstration sync completed; 4 records queued in offline buffer.",
+                throughput_kbps=26.4,
+            )
+        )
+        db.session.commit()
+
+    if DeviceEvent.query.first() is None and dev2:
+        db.session.add(
+            DeviceEvent(
+                device_id=dev2.id,
+                patient_id=p2.id if p2 else None,
+                event_type="low_battery",
+                severity="warning",
+                description="Simulated battery warning on EXO-002 (28.0%).",
+                is_simulated=True,
+            )
+        )
+        db.session.commit()
+
+    if AccessLog.query.first() is None and first_patient:
+        db.session.add(
+            AccessLog(
+                user_id=doctor_user.id,
+                user_email=doctor_user.email,
+                user_role=doctor_user.role,
+                patient_id=first_patient.id,
+                action="view_patient_monitoring",
+                resource=f"patient:{first_patient.id}",
+                status="allowed",
+                ip_address="127.0.0.1",
+                details="Initial seeded clinical review audit log",
+            )
+        )
+        db.session.commit()
+
+    if SimulationRun.query.first() is None:
+        bench = run_comparison_benchmark(seed=42, scenario="emergency_preemption")
+        db.session.add(
+            SimulationRun(
+                seed=42,
+                scenario_name="emergency_preemption",
+                results_json=json.dumps(bench),
+            )
+        )
+        db.session.commit()

@@ -22,7 +22,12 @@ class RegisterForm(FlaskForm):
     emergency_contact = StringField("Emergency Contact", validators=[DataRequired(), Length(min=3, max=150)])
     role = SelectField(
         "Account Type",
-        choices=[("patient", "Patient"), ("caregiver", "Caregiver"), ("admin", "Administrator")],
+        choices=[
+            ("patient", "Patient"),
+            ("doctor", "Doctor"),
+            ("caregiver", "Caregiver"),
+            ("admin", "Administrator"),
+        ],
         validators=[DataRequired()],
     )
 

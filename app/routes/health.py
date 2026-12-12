@@ -2,9 +2,11 @@ from datetime import datetime, timedelta
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from flask_login import login_required, current_user
 from app.extensions import db
-from app.models import HealthRecord, utcnow
+from app.models import HealthRecord, EmergencyAlert, Device, utcnow
 from app.services.auth_service import resolve_active_patient, get_accessible_patients
 from app.services.alert_service import evaluate_health_record_alerts
+from app.services.calleton_service import trigger_local_emergency, validate_and_process_vital
+from app.services.privops_service import log_access
 
 health_bp = Blueprint("health", __name__)
 
@@ -30,6 +32,20 @@ def index():
 
     if request.method == "POST":
         action = request.form.get("action", "manual_entry")
+        if action == "local_sos":
+            dev = Device.query.filter_by(patient_id=patient.id).first()
+            trigger_local_emergency(
+                patient=patient,
+                alert_type="manual_sos",
+                message="Local Patient SOS Warning Activated (Works Offline)",
+                reason="Patient/Caregiver triggered local emergency button",
+                device=dev,
+                severity="P0",
+                is_simulated=False,
+            )
+            flash("LOCAL EMERGENCY ALARM ACTIVATED (works offline) & queued as P0 in WINS.", "danger")
+            return redirect(url_for("health.index"))
+
         if action == "irregular_heartbeat":
             symptoms = request.form.getlist("symptoms")
             notes = (request.form.get("notes") or "").strip()
@@ -104,6 +120,19 @@ def index():
         db.session.add(rec)
         evaluate_health_record_alerts(patient, rec)
         db.session.commit()
+        if param in ("heart_rate", "spo2", "temperature"):
+            # Also queue in WINS P2 pipeline for offline resilience
+            from app.wins.storage import enqueue_record
+            dev = Device.query.filter_by(patient_id=patient.id).first()
+            enqueue_record(
+                device_uid=dev.device_uid if dev else f"PAT-{patient.id}",
+                device_id=dev.id if dev else None,
+                patient_id=patient.id,
+                record_type="health_reading",
+                priority="P2",
+                payload=rec.to_dict(),
+                deadline_seconds=120,
+            )
         flash("Health reading saved successfully.", "success")
         return redirect(url_for("health.index"))
 
@@ -168,6 +197,20 @@ def index():
         "glucose_post": gp_all[-1] if gp_all else None,
     }
 
+    log_access(
+        user=current_user,
+        action="view_patient_health",
+        resource=f"patient:{patient.id}",
+        status="allowed",
+        patient_id=patient.id,
+    )
+    emergencies = (
+        EmergencyAlert.query.filter_by(patient_id=patient.id)
+        .order_by(EmergencyAlert.created_at.desc())
+        .limit(10)
+        .all()
+    )
+
     return render_template(
         "health.html",
         patient=patient,
@@ -175,6 +218,7 @@ def index():
         records=all_records,
         latest=latest,
         irregular_logs=irregular_logs,
+        emergencies=emergencies,
         charts=charts,
         today_str=utcnow().strftime("%Y-%m-%d"),
         now_time_str=utcnow().strftime("%H:%M"),

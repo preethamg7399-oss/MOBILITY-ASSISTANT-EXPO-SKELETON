@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}PRIVOPS Security – CALLETON{% endblock %}
+{% block page_heading %}PRIVOPS Security &amp; Access Control{% endblock %}
+{% block page_subheading %}Role-Based Access, Device Authentication, Replay Protection &amp; Audit History{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Active Session User</div>
+      <div class="fw-bold text-navy fs-5">{{ current_user.full_name }}</div>
+      <span class="badge bg-info text-dark text-uppercase">{{ current_user.role }}</span>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Registered Devices</div>
+      <div class="fw-bold text-navy fs-4">{{ devices|length }}</div>
+      <div class="small text-muted">SHA-256 API Keys + Sequence Checks</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="med-card p-3 h-100">
+      <div class="small text-muted">Security Denied / Replay Events</div>
+      <div class="fw-bold text-warning fs-4">{{ security_events|length }}</div>
+      <div class="small text-muted">Unauthorized / Stale Sequence Blocks</div>
+    </div>
+  </div>
+</div>
+
+<!-- ROLE PERMISSIONS & REGISTERED DEVICES -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-user-lock text-teal me-2"></i>Role-Based Access Permissions</h6>
+      {% for role_name, perms in role_permissions.items() %}
+      <div class="border rounded-3 p-3 mb-2 {% if current_user.role == role_name %}border-info{% endif %}">
+        <div class="fw-bold text-navy text-uppercase small mb-1">
+          {{ role_name }} {% if current_user.role == role_name %}<span class="badge bg-info text-dark ms-1">Your Role</span>{% endif %}
+        </div>
+        <ul class="small text-muted mb-0 ps-3">
+          {% for p in perms %}<li>{{ p }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-microchip text-teal me-2"></i>Registered Devices &amp; Replay Protection</h6>
+      <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle small mb-0">
+          <thead class="table-light">
+            <tr><th>Device UID</th><th>Patient ID</th><th>Key Prefix</th><th>Last Seq #</th><th>State</th></tr>
+          </thead>
+          <tbody>
+            {% for d in devices %}
+            <tr>
+              <td><code>{{ d.device_uid }}</code></td>
+              <td>{{ d.patient_id or 'Unassigned' }}</td>
+              <td><code>{{ d.api_key_prefix }}...</code></td>
+              <td>{{ d.last_sequence_number }}</td>
+              <td><span class="badge {% if d.is_active %}badge-live{% else %}bg-danger{% endif %}">{{ 'Active' if d.is_active else 'Disabled' }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h6 class="fw-bold text-warning small mb-2">Security Events (Blocked / Denied Requests)</h6>
+      {% for se in security_events[:6] %}
+      <div class="border-bottom py-2 small">
+        <span class="badge bg-danger me-1">DENIED</span>
+        <strong>{{ se.action }}</strong> — <span class="text-muted">{{ se.details or se.resource }}</span>
+        <div class="text-muted" style="font-size:0.72rem;">{{ se.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No unauthorized or replay events recorded.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- PATIENT ACCESS AUDIT HISTORY -->
+<div class="med-card p-4">
+  <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-clipboard-list text-teal me-2"></i>Patient Access History (PRIVOPS Audit Trail)</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>User</th>
+          <th>Role</th>
+          <th>Patient ID</th>
+          <th>Action</th>
+          <th>Resource</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in access_logs %}
+        <tr>
+          <td>{{ l.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td>{{ l.user_email or 'Device / Anonymous' }}</td>
+          <td class="text-uppercase">{{ l.user_role or '-' }}</td>
+          <td>{{ l.patient_id or '-' }}</td>
+          <td class="fw-semibold">{{ l.action }}</td>
+          <td><code>{{ l.resource }}</code></td>
+          <td>
+            <span class="badge {% if l.status == 'allowed' %}badge-live{% else %}bg-danger{% endif %}">{{ l.status|upper }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted">No access events logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+

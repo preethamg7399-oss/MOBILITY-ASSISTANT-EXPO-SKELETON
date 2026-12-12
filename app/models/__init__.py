@@ -13,6 +13,15 @@ from app.models.medicine import Medicine, MedicineSchedule
 from app.models.activity import ActivityRecord
 from app.models.device import Device, DeviceReading
 from app.models.notification import Notification
+from app.models.calleton import (
+    DeviceEvent,
+    EmergencyAlert,
+    TransmissionQueueItem,
+    DeliveryAcknowledgement,
+    AccessLog,
+    NetworkEvent,
+    SimulationRun,
+)
 
 __all__ = [
     "User",
@@ -27,6 +36,13 @@ __all__ = [
     "Device",
     "DeviceReading",
     "Notification",
+    "DeviceEvent",
+    "EmergencyAlert",
+    "TransmissionQueueItem",
+    "DeliveryAcknowledgement",
+    "AccessLog",
+    "NetworkEvent",
+    "SimulationRun",
     "utcnow",
 ]
 

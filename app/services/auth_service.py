@@ -1,6 +1,7 @@
 from functools import wraps
 from flask import abort, session, request, jsonify
 from flask_login import current_user
+from app.extensions import db
 from app.models import Patient, User
 
 
@@ -31,7 +32,7 @@ def get_accessible_patients(user: User) -> list[Patient]:
         return []
     if user.role == "admin":
         return Patient.query.order_by(Patient.id.asc()).all()
-    if user.role == "caregiver":
+    if user.role in ("caregiver", "doctor"):
         return list(user.assigned_patients)
     if user.role == "patient" and user.patient_profile:
         return [user.patient_profile]
@@ -43,10 +44,10 @@ def can_access_patient(user: User, patient_id: int) -> bool:
     if not user or not user.is_authenticated or patient_id is None:
         return False
     if user.role == "admin":
-        return Patient.query.get(patient_id) is not None
+        return db.session.get(Patient, int(patient_id)) is not None
     if user.role == "patient":
         return user.patient_profile is not None and user.patient_profile.id == int(patient_id)
-    if user.role == "caregiver":
+    if user.role in ("caregiver", "doctor"):
         return any(p.id == int(patient_id) for p in user.assigned_patients)
     return False
 

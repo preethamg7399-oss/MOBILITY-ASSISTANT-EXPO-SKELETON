@@ -8,11 +8,38 @@
 <div class="med-card p-4">No patient profile assigned.</div>
 {% else %}
 
-<div class="disclaimer-banner mb-4">
-  <strong>Sensor &amp; Clinical Transparency:</strong> Blood pressure requires a cuff-based monitor and glucose requires
-  a glucose meter/CGM; unavailable sensors are never fabricated. Readings entered manually or by caregivers are clearly
-  distinguished from simulated demonstration values. This module does not diagnose arrhythmia or other conditions.
+<div class="disclaimer-banner mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <strong>Patient #{{ patient.id }} ({{ patient.user.full_name }}) · Sensor &amp; Clinical Transparency:</strong> Simulated readings are clearly labeled. Local safety warnings operate immediately offline; remote notifications queue through WINS.
+  </div>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="local_sos">
+    <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+      <i class="fa-solid fa-bell-concierge me-1"></i>Trigger Local Emergency SOS (Offline-Safe)
+    </button>
+  </form>
 </div>
+
+{% if emergencies %}
+<div class="med-card p-3 mb-4 border-danger">
+  <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-triangle-exclamation me-2"></i>Emergency Events &amp; Delivery Status</h6>
+  {% for em in emergencies[:4] %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom py-2 small gap-2">
+    <div>
+      <span class="badge badge-p0 me-1">{{ em.severity }}</span>
+      <strong>{{ em.message }}</strong> — <span class="text-muted">{{ em.reason }}</span>
+    </div>
+    <div class="d-flex gap-2">
+      <span class="badge bg-success">Local Alarm: {{ 'Active' if em.local_alarm_triggered else 'Off' }}</span>
+      <span class="badge {% if em.remote_delivery_status == 'acknowledged' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+        Remote WINS: {{ em.remote_delivery_status|title }}
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 
 <!-- LATEST SUMMARY CARDS + C/F TOGGLE -->
 <div class="d-flex justify-content-between align-items-center mb-2">

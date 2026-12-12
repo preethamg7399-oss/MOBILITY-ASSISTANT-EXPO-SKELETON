@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set hide_sidebar = True %}
-{% block title %}Login – MOBILITY ASSISTANT{% endblock %}
+{% block title %}Login – CALLETON{% endblock %}
 
 {% block public_content %}
 <div class="min-vh-100 d-flex align-items-center py-5 bg-navy-gradient">
@@ -10,10 +10,10 @@
         <div class="med-card p-4 p-md-5 shadow-lg">
           <div class="text-center mb-4">
             <a href="{{ url_for('auth.landing') }}" class="text-decoration-none">
-              <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Logo" width="52" height="52"
+              <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="CALLETON Logo" width="52" height="52"
                 class="mb-2">
-              <h4 class="fw-bold text-navy mb-0">MOBILITY ASSISTANT</h4>
-              <div class="small text-teal fw-semibold">AUTO EXPO CALLETON</div>
+              <h4 class="fw-bold text-navy mb-0">CALLETON</h4>
+              <div class="small text-teal fw-semibold">MOBILITY · WINS · PRIVOPS</div>
             </a>
           </div>
 
@@ -68,7 +68,8 @@
           <details class="bg-light rounded-3 p-3 small">
             <summary class="fw-semibold text-navy" style="cursor:pointer;"><i
                 class="fa-solid fa-key me-1 text-teal"></i> Demo Login Credentials</summary>
-            <div class="text-muted mt-2">Patient: <code>patient@calleton.demo</code> / <code>Patient@123</code></div>
+            <div class="text-muted mt-2">Doctor: <code>doctor@calleton.demo</code> / <code>Doctor@123</code></div>
+            <div class="text-muted">Patient: <code>patient@calleton.demo</code> / <code>Patient@123</code></div>
             <div class="text-muted">Caregiver: <code>caregiver@calleton.demo</code> / <code>Caregiver@123</code></div>
             <div class="text-muted">Admin: <code>admin@calleton.demo</code> / <code>Admin@123</code></div>
           </details>

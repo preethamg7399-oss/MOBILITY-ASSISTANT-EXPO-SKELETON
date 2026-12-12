@@ -43,7 +43,7 @@ class User(UserMixin, db.Model):
         lazy="dynamic",
     )
 
-    VALID_ROLES = ("patient", "caregiver", "admin")
+    VALID_ROLES = ("patient", "doctor", "caregiver", "admin")
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
