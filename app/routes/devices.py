@@ -25,7 +25,11 @@ def index():
         all_devices = (
             Device.query.order_by(Device.device_uid.asc()).all()
             if current_user.role == "admin"
-            else Device.query.filter(Device.patient_id.in_(accessible_pids)).order_by(Device.device_uid.asc()).all()
+            else Device.query.filter(
+                (Device.patient_id.in_(accessible_pids)) | (Device.patient_id.is_(None))
+            )
+            .order_by(Device.device_uid.asc())
+            .all()
         )
     else:
         all_devices = Device.query.filter_by(patient_id=patient.id).all() if patient else []
@@ -34,10 +38,16 @@ def index():
     device = None
     if requested_uid:
         candidate = Device.query.filter_by(device_uid=requested_uid.upper()).first()
-        if candidate and (current_user.role == "admin" or (candidate.patient_id and can_access_patient(current_user, candidate.patient_id))):
+        if candidate and (
+            current_user.role == "admin"
+            or (candidate.patient_id is None and current_user.role in ("doctor", "caregiver"))
+            or (candidate.patient_id and can_access_patient(current_user, candidate.patient_id))
+        ):
             device = candidate
     if not device:
-        device = Device.query.filter_by(patient_id=patient.id).first() if patient else (all_devices[0] if all_devices else None)
+        device = Device.query.filter_by(patient_id=patient.id).first() if patient else None
+    if not device and all_devices:
+        device = all_devices[0]
 
     if request.method == "POST":
         action = request.form.get("action")

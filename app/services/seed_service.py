@@ -9,6 +9,8 @@ from app.models import (
     MedicineSchedule,
     InjuryRecord,
     Appointment,
+    PatientDiagnosis,
+    PatientAllergy,
     ActivityRecord,
     Device,
     Notification,
@@ -41,32 +43,32 @@ def seed_demo_data() -> None:
     # 1. Users: Patient, Caregiver, Admin
     patient_user = User(
         full_name="Aarav Sharma",
-        email="patient@calleton.demo",
+        email="aarav.sharma@calleton-rehab.org",
         role="patient",
         date_of_birth=date(1988, 5, 14),
         phone_number="+91-98765-43210",
         emergency_contact="Meera Sharma (+91-98765-00112)",
     )
-    patient_user.set_password("Patient@123")
+    patient_user.set_password("C@ll3t0n!PtA#72Km")
 
     caregiver_user = User(
         full_name="Dr. Priya Nair (Caregiver)",
-        email="caregiver@calleton.demo",
+        email="priya.nair@calleton-rehab.org",
         role="caregiver",
         date_of_birth=date(1982, 9, 21),
         phone_number="+91-98111-22334",
         emergency_contact="Calleton Rehab Desk (+91-11-4000-2200)",
     )
-    caregiver_user.set_password("Caregiver@123")
+    caregiver_user.set_password("C@ll3t0n!CgP#58Qw")
 
     admin_user = User(
         full_name="Calleton System Admin",
-        email="admin@calleton.demo",
+        email="sysadmin.ops@calleton-rehab.org",
         role="admin",
         phone_number="+91-99000-11223",
         emergency_contact="IT & Biomedical Support",
     )
-    admin_user.set_password("Admin@123")
+    admin_user.set_password("C@ll3t0n!AdS#86Tz")
 
     db.session.add_all([patient_user, caregiver_user, admin_user])
     db.session.flush()
@@ -365,21 +367,42 @@ def seed_demo_data() -> None:
     ensure_calleton_seed()
 
 
+def _rotate_legacy_demo_credentials() -> None:
+    """Rotate legacy common demo emails & passwords in existing DBs to non-breached credentials."""
+    legacy_map = [
+        ("doctor@calleton.demo", "dr.vikram.rao@calleton-rehab.org", "C@ll3t0n!DrV#94Rx"),
+        ("patient@calleton.demo", "aarav.sharma@calleton-rehab.org", "C@ll3t0n!PtA#72Km"),
+        ("caregiver@calleton.demo", "priya.nair@calleton-rehab.org", "C@ll3t0n!CgP#58Qw"),
+        ("admin@calleton.demo", "sysadmin.ops@calleton-rehab.org", "C@ll3t0n!AdS#86Tz"),
+        ("patient2@calleton.demo", "rohan.verma@calleton-rehab.org", "C@ll3t0n!PtR#41Bn"),
+    ]
+    changed = False
+    for old_email, new_email, new_pw in legacy_map:
+        legacy_user = User.query.filter_by(email=old_email).first()
+        if legacy_user and not User.query.filter_by(email=new_email).first():
+            legacy_user.email = new_email
+            legacy_user.set_password(new_pw)
+            changed = True
+    if changed:
+        db.session.commit()
+
+
 def ensure_calleton_seed() -> None:
     """Idempotently ensure CALLETON doctor account, multi-device EXO-002, WINS queue & benchmark data exist."""
     now = utcnow()
+    _rotate_legacy_demo_credentials()
 
-    doctor_user = User.query.filter_by(email="doctor@calleton.demo").first()
+    doctor_user = User.query.filter_by(email="dr.vikram.rao@calleton-rehab.org").first()
     if not doctor_user:
         doctor_user = User(
             full_name="Dr. Vikram Rao (Doctor)",
-            email="doctor@calleton.demo",
+            email="dr.vikram.rao@calleton-rehab.org",
             role="doctor",
             date_of_birth=date(1979, 3, 18),
             phone_number="+91-98200-55443",
             emergency_contact="Calleton Clinical Desk",
         )
-        doctor_user.set_password("Doctor@123")
+        doctor_user.set_password("C@ll3t0n!DrV#94Rx")
         db.session.add(doctor_user)
         db.session.flush()
 
@@ -388,17 +411,17 @@ def ensure_calleton_seed() -> None:
         first_patient.caregivers.append(doctor_user)
 
     # Second patient & device for multi-device WINS demonstration
-    p2_user = User.query.filter_by(email="patient2@calleton.demo").first()
+    p2_user = User.query.filter_by(email="rohan.verma@calleton-rehab.org").first()
     if not p2_user:
         p2_user = User(
             full_name="Rohan Verma",
-            email="patient2@calleton.demo",
+            email="rohan.verma@calleton-rehab.org",
             role="patient",
             date_of_birth=date(1974, 11, 2),
             phone_number="+91-98333-77889",
             emergency_contact="Anjali Verma (+91-98333-00119)",
         )
-        p2_user.set_password("Patient2@123")
+        p2_user.set_password("C@ll3t0n!PtR#41Bn")
         db.session.add(p2_user)
         db.session.flush()
 
@@ -481,6 +504,10 @@ def ensure_calleton_seed() -> None:
         generate_simulated_telemetry(dev2)
         dev2.connection_status = "offline"
         dev2.connection_type = "offline"
+
+    dev1_fix = Device.query.filter_by(device_uid="EXO-001").first()
+    if dev1_fix and dev1_fix.patient_id is None and first_patient:
+        dev1_fix.patient_id = first_patient.id
 
     db.session.commit()
 
@@ -602,4 +629,101 @@ def ensure_calleton_seed() -> None:
                 results_json=json.dumps(bench),
             )
         )
+        db.session.commit()
+
+    # Backfill permanent CAL-PAT-XXXX and CAL-DEV-XXXX IDs on existing rows safely
+    code_changed = False
+    for pat in Patient.query.order_by(Patient.id.asc()).all():
+        if not pat.patient_code:
+            pat.patient_code = Patient.generate_next_patient_code()
+            code_changed = True
+    for dev in Device.query.order_by(Device.id.asc()).all():
+        if not dev.device_code:
+            dev.device_code = Device.generate_next_device_code()
+            code_changed = True
+    if code_changed:
+        db.session.commit()
+
+    # Seed realistic clearly-labeled diagnoses, allergies & hospitalization history if empty
+    if PatientDiagnosis.query.first() is None and first_patient:
+        today_d = now.date()
+        db.session.add_all([
+            PatientDiagnosis(
+                patient_id=first_patient.id,
+                disease_name="Post-ACL Lower-Limb Mobility Impairment",
+                condition_type="diagnosis",
+                diagnosis_date=today_d - timedelta(days=48),
+                severity="moderate",
+                status="active",
+                diagnosed_by="Dr. Vikram Rao",
+                treatment_summary="Assisted lower-body exoskeleton gait therapy and progressive quadriceps rehabilitation.",
+                hospitalization_info="Admitted 3 days at Calleton Orthopedic Wing for ACL arthroscopy & baseline evaluation.",
+                notes="Sample demonstration diagnosis record.",
+                is_simulated=True,
+            ),
+            PatientDiagnosis(
+                patient_id=first_patient.id,
+                disease_name="Seasonal Allergic Rhinitis (Chronic)",
+                condition_type="chronic",
+                diagnosis_date=today_d - timedelta(days=420),
+                severity="mild",
+                status="managed",
+                diagnosed_by="Dr. Priya Nair",
+                treatment_summary="Non-sedating antihistamine PRN during pollen season.",
+                hospitalization_info="None (outpatient management).",
+                notes="Sample chronic history entry.",
+                is_simulated=True,
+            ),
+        ])
+        if p2:
+            db.session.add_all([
+                PatientDiagnosis(
+                    patient_id=p2.id,
+                    disease_name="Post-Ischemic Stroke Hemiparesis Recovery",
+                    condition_type="diagnosis",
+                    diagnosis_date=today_d - timedelta(days=95),
+                    severity="moderate",
+                    status="managed",
+                    diagnosed_by="Dr. Vikram Rao",
+                    treatment_summary="Bilateral lower-limb exoskeleton gait symmetry training.",
+                    hospitalization_info="10-day neuro-rehab inpatient stabilization prior to outpatient program.",
+                    notes="Sample demonstration diagnosis record.",
+                    is_simulated=True,
+                ),
+                PatientDiagnosis(
+                    patient_id=p2.id,
+                    disease_name="Stage 1 Essential Hypertension",
+                    condition_type="chronic",
+                    diagnosis_date=today_d - timedelta(days=310),
+                    severity="mild",
+                    status="managed",
+                    diagnosed_by="Dr. Vikram Rao",
+                    treatment_summary="Low-sodium diet and BP monitoring during mobility sessions.",
+                    is_simulated=True,
+                ),
+            ])
+        db.session.commit()
+
+    if PatientAllergy.query.first() is None and first_patient:
+        db.session.add(
+            PatientAllergy(
+                patient_id=first_patient.id,
+                allergen="Penicillin",
+                reaction="Mild generalized skin rash",
+                severity="moderate",
+                notes="Sample demonstration allergy entry.",
+                is_simulated=True,
+            )
+        )
+        if p2:
+            db.session.add(
+                PatientAllergy(
+                    patient_id=p2.id,
+                    allergen="Sulfa Drugs",
+                    reaction="Urticaria / hives",
+                    severity="moderate",
+                    notes="Sample demonstration allergy entry.",
+                    is_simulated=True,
+                )
+            )
         db.session.commit()

@@ -10,6 +10,9 @@ from app.routes.notifications import notifications_bp
 from app.routes.admin import admin_bp
 from app.routes.api import api_bp
 from app.routes.calleton import calleton_bp
+from app.routes.testing import testing_bp
+from app.routes.pwa import pwa_bp
+from app.routes.access_portal import access_bp
 
 
 def register_blueprints(app):
@@ -26,5 +29,8 @@ def register_blueprints(app):
         admin_bp,
         api_bp,
         calleton_bp,
+        testing_bp,
+        pwa_bp,
+        access_bp,
     ):
         app.register_blueprint(bp)

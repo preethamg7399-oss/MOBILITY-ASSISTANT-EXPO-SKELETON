@@ -64,7 +64,10 @@ def register():
         db.session.flush()
 
         if user.role == "patient":
-            patient = Patient(user_id=user.id)
+            patient = Patient(
+                user_id=user.id,
+                patient_code=Patient.generate_next_patient_code(),
+            )
             db.session.add(patient)
 
         db.session.add(

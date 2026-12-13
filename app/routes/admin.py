@@ -51,6 +51,7 @@ def index():
                 raw_key, key_hash, key_prefix = Device.generate_credentials()
                 dev = Device(
                     device_uid=device_uid,
+                    device_code=Device.generate_next_device_code(),
                     name=name,
                     patient_id=pat_id or None,
                     api_key_hash=key_hash,

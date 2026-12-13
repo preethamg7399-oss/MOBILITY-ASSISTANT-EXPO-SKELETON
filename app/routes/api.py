@@ -124,7 +124,10 @@ def api_register():
 
     patient = None
     if role == "patient":
-        patient = Patient(user_id=user.id)
+        patient = Patient(
+            user_id=user.id,
+            patient_code=Patient.generate_next_patient_code(),
+        )
         db.session.add(patient)
 
     db.session.commit()
@@ -133,6 +136,7 @@ def api_register():
         "message": "Registered successfully.",
         "user": user.to_dict(),
         "patient_id": patient.id if patient else None,
+        "patient_code": patient.patient_code if patient else None,
     }), 201
 
 

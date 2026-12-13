@@ -51,13 +51,13 @@ def _build_workload(scenario: str) -> list[_SimRecord]:
     return records
 
 
-def _simulate_policy(policy: str, seed: int, scenario: str) -> dict:
+def _simulate_policy(policy: str, seed: int, scenario: str, custom_workload: list[_SimRecord] | None = None) -> dict:
     """
     Execute an identical seeded simulation for FIFO, Fixed Priority, or WINS.
     All numbers returned are directly measured from the simulation loop.
     """
     net = NetworkSimulator(seed=seed, scenario=scenario, total_duration_s=65.0)
-    workload = copy.deepcopy(_build_workload(scenario))
+    workload = copy.deepcopy(custom_workload) if custom_workload else copy.deepcopy(_build_workload(scenario))
 
     # Server ACK registry for idempotent duplicate prevention (WINS) vs non-idempotent naive FIFO
     server_seen: set[str] = set()
@@ -188,15 +188,37 @@ def _simulate_policy(policy: str, seed: int, scenario: str) -> dict:
     }
 
 
-def run_comparison_benchmark(seed: int = 42, scenario: str = "emergency_preemption") -> dict:
+def build_workload_from_queue_items(queue_items: list) -> list[_SimRecord]:
+    """Convert persisted SQLite TransmissionQueueItem rows into benchmark workload records."""
+    records: list[_SimRecord] = []
+    for idx, item in enumerate(queue_items):
+        arrival = 2.2 if (item.priority_rank == 0 and idx > 0) else round(idx * 0.25, 2)
+        records.append(
+            _SimRecord(
+                uid=item.record_uid,
+                device_uid=item.device_uid,
+                priority_rank=int(item.priority_rank),
+                arrival_s=arrival,
+                payload_bytes=max(64, int(item.payload_bytes or 160)),
+            )
+        )
+    return records
+
+
+def run_comparison_benchmark(
+    seed: int = 42,
+    scenario: str = "emergency_preemption",
+    custom_workload: list[_SimRecord] | None = None,
+) -> dict:
     """Run FIFO vs Fixed-Priority vs WINS under identical seeded network conditions."""
     valid_scenario = scenario if scenario in NetworkSimulator.SCENARIOS else "emergency_preemption"
-    fifo = _simulate_policy("fifo", seed, valid_scenario)
-    fixed = _simulate_policy("fixed_priority", seed, valid_scenario)
-    wins = _simulate_policy("wins", seed, valid_scenario)
+    fifo = _simulate_policy("fifo", seed, valid_scenario, custom_workload=custom_workload)
+    fixed = _simulate_policy("fixed_priority", seed, valid_scenario, custom_workload=custom_workload)
+    wins = _simulate_policy("wins", seed, valid_scenario, custom_workload=custom_workload)
     return {
         "seed": int(seed),
         "scenario": valid_scenario,
+        "used_synthetic_queue": bool(custom_workload),
         "systems": {
             "fifo": fifo,
             "fixed_priority": fixed,

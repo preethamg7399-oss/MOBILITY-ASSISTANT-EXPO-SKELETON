@@ -108,3 +108,37 @@ def _ensure_device_bluetooth_columns() -> None:
         for stmt in statements:
             db.session.execute(text(stmt))
         db.session.commit()
+
+    # Safe upgrades for synthetic data flags and patient metadata
+    bool_false = "FALSE" if db.engine.dialect.name == "postgresql" else "0"
+    table_cols = {
+        "devices": [
+            ("device_code", "VARCHAR(40)"),
+        ],
+        "patients": [
+            ("patient_code", "VARCHAR(40)"),
+            ("age", "INTEGER"),
+            ("gender", "VARCHAR(30)"),
+            ("is_synthetic", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+        ],
+        "transmission_queue": [
+            ("is_synthetic", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+        ],
+        "delivery_acknowledgements": [
+            ("is_synthetic", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+        ],
+        "network_events": [
+            ("is_synthetic", f"BOOLEAN NOT NULL DEFAULT {bool_false}"),
+        ],
+    }
+    changed = False
+    for tbl, cols in table_cols.items():
+        if tbl not in inspector.get_table_names():
+            continue
+        cur = {c["name"] for c in inspector.get_columns(tbl)}
+        for col_name, col_type in cols:
+            if col_name not in cur:
+                db.session.execute(text(f"ALTER TABLE {tbl} ADD COLUMN {col_name} {col_type}"))
+                changed = True
+    if changed:
+        db.session.commit()

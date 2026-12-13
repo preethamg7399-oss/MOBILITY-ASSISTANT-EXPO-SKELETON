@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+{% block title %}Synthetic Data &amp; Testing – CALLETON{% endblock %}
+{% block page_heading %}Synthetic Data &amp; Testing Control Center{% endblock %}
+{% block page_subheading %}Create, Generate, Simulate Emergencies &amp; Benchmark WINS Offline Scheduling{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <i class="fa-solid fa-flask-vial me-2"></i>
+    <strong>DEMO MODE – All generated patient and sensor readings are synthetic and must not be used for medical decisions.</strong>
+  </div>
+  <div class="btn-group btn-group-sm">
+    <button type="button" id="modeManualBtn" class="btn btn-teal">Manual Data Entry</button>
+    <button type="button" id="modeAutoBtn" class="btn btn-outline-info">Automatic Synthetic Generator</button>
+  </div>
+</div>
+
+<div id="testingFeedbackAlert" class="alert d-none"></div>
+
+<!-- MODE 2: AUTOMATIC DATA GENERATOR -->
+<div id="autoModeSection" class="med-card p-4 mb-4 d-none border-info">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-wand-magic-sparkles text-info me-2"></i>Automatic Synthetic Data Generator (Max 500 Records)</h6>
+    <span class="badge badge-sim">DEMO MODE</span>
+  </div>
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Select Patient</label>
+      <select id="autoPatientId" class="form-select form-select-sm testing-patient-select">
+        {% for p in all_patients %}<option value="{{ p.id }}">{{ p.patient_code or 'PAT-' ~ p.id }} — {{ p.user.full_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Select Device</label>
+      <select id="autoDeviceUid" class="form-select form-select-sm">
+        {% for d in test_devices %}<option value="{{ d.device_uid }}">{{ d.device_uid }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Number of Records</label>
+      <select id="autoCount" class="form-select form-select-sm">
+        <option value="10">10 readings</option>
+        <option value="50">50 readings</option>
+        <option value="100">100 readings</option>
+        <option value="500">500 readings</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Generation Interval</label>
+      <select id="autoIntervalMs" class="form-select form-select-sm">
+        <option value="0">Immediate Batch</option>
+        <option value="1000">Every 1s</option>
+        <option value="2000">Every 2s</option>
+        <option value="5000">Every 5s</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Data Type &amp; Scenario</label>
+      <div class="d-flex gap-1">
+        <select id="autoDataType" class="form-select form-select-sm">
+          <option value="mixed">Mixed (Health+Device)</option>
+          <option value="health">Health Vitals</option>
+          <option value="device">Device Telemetry</option>
+          <option value="emergencies">Emergencies (P0)</option>
+        </select>
+        <select id="autoScenario" class="form-select form-select-sm">
+          <option value="normal">Normal</option>
+          <option value="mixed">Mixed</option>
+          <option value="abnormal">Abnormal</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+    <button type="button" id="autoGenStartBtn" class="btn btn-teal btn-sm"><i class="fa-solid fa-play me-1"></i>Generate</button>
+    <button type="button" id="autoGenStopBtn" class="btn btn-outline-danger btn-sm" disabled><i class="fa-solid fa-stop me-1"></i>Stop</button>
+    <span id="autoGenStatus" class="small text-muted ms-2">Ready (bounded up to 500 records per run).</span>
+  </div>
+</div>
+
+<!-- MODE 1: MANUAL DATA ENTRY SECTIONS -->
+<div id="manualModeSection">
+  <!-- 2. MANUAL PATIENT DATA ENTRY -->
+  <div class="med-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-user-plus text-teal me-2"></i>Manual Test Patient Data Entry</h6>
+      <span class="badge badge-sim">Synthetic Patient Registry</span>
+    </div>
+    <input type="hidden" id="patEditDbId">
+    <div class="row g-2 small">
+      <div class="col-md-3"><label class="form-label mb-0">Patient Name</label><input id="patName" class="form-control form-control-sm" placeholder="Test Patient Name"></div>
+      <div class="col-md-2"><label class="form-label mb-0">Patient ID</label><input id="patCode" class="form-control form-control-sm" placeholder="PAT-101"></div>
+      <div class="col-md-1"><label class="form-label mb-0">Age</label><input id="patAge" type="number" class="form-control form-control-sm" value="45"></div>
+      <div class="col-md-2"><label class="form-label mb-0">Gender</label><select id="patGender" class="form-select form-select-sm"><option>Male</option><option>Female</option><option>Other</option></select></div>
+      <div class="col-md-2"><label class="form-label mb-0">Height (cm)</label><input id="patHeight" type="number" step="0.1" class="form-control form-control-sm" value="170"></div>
+      <div class="col-md-2"><label class="form-label mb-0">Weight (kg)</label><input id="patWeight" type="number" step="0.1" class="form-control form-control-sm" value="68"></div>
+      <div class="col-md-2"><label class="form-label mb-0">Blood Group</label><input id="patBlood" class="form-control form-control-sm" value="O+"></div>
+      <div class="col-md-3"><label class="form-label mb-0">Mobility Level</label><input id="patMobility" class="form-control form-control-sm" value="Lower-Body Assist"></div>
+      <div class="col-md-4"><label class="form-label mb-0">Emergency Contact</label><input id="patEmergency" class="form-control form-control-sm" value="+91-90000-11111"></div>
+      <div class="col-md-3">
+        <label class="form-label mb-0">Assigned Device</label>
+        <select id="patDevice" class="form-select form-select-sm">
+          {% for d in test_devices %}<option value="{{ d.device_uid }}">{{ d.device_uid }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button type="button" id="addPatientBtn" class="btn btn-teal btn-sm">Add Patient</button>
+      <button type="button" id="updatePatientBtn" class="btn btn-outline-info btn-sm">Update Patient</button>
+      <button type="button" id="viewPatientsBtn" class="btn btn-outline-secondary btn-sm">View Patients</button>
+      <button type="button" id="deletePatientBtn" class="btn btn-outline-danger btn-sm">Delete Test Patient</button>
+    </div>
+
+    <div id="testPatientsTableWrap" class="table-responsive mt-3">
+      <table class="table table-sm align-middle small mb-0">
+        <thead class="table-light"><tr><th>Patient ID</th><th>Name</th><th>Age/Gender</th><th>Blood</th><th>Mobility</th><th class="text-end">Actions</th></tr></thead>
+        <tbody id="testPatientsTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3. SYNTHETIC HEALTH & 4. DEVICE GENERATORS -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-6">
+      <div class="med-card p-4 h-100">
+        <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-heart-pulse text-danger me-2"></i>Synthetic Health Data Generator</h6>
+        <div class="row g-2 small">
+          <div class="col-12">
+            <label class="form-label mb-0">Patient</label>
+            <select id="hlthPatientId" class="form-select form-select-sm testing-patient-select">
+              {% for p in all_patients %}<option value="{{ p.id }}">{{ p.patient_code or 'PAT-' ~ p.id }} — {{ p.user.full_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-4"><label class="form-label mb-0">Heart Rate (BPM)</label><input id="hlthHr" type="number" class="form-control form-control-sm" value="76"></div>
+          <div class="col-4"><label class="form-label mb-0">SpO2 (%)</label><input id="hlthSpo2" type="number" step="0.1" class="form-control form-control-sm" value="98"></div>
+          <div class="col-4"><label class="form-label mb-0">Body Temp (°C)</label><input id="hlthTemp" type="number" step="0.1" class="form-control form-control-sm" value="36.7"></div>
+          <div class="col-3"><label class="form-label mb-0">BP Systolic</label><input id="hlthSys" type="number" class="form-control form-control-sm" value="120"></div>
+          <div class="col-3"><label class="form-label mb-0">BP Diastolic</label><input id="hlthDia" type="number" class="form-control form-control-sm" value="78"></div>
+          <div class="col-3"><label class="form-label mb-0">Fasting Gluc.</label><input id="hlthGlucFast" type="number" class="form-control form-control-sm" value="95"></div>
+          <div class="col-3"><label class="form-label mb-0">Post-Meal Gluc.</label><input id="hlthGlucPost" type="number" class="form-control form-control-sm" value="134"></div>
+          <div class="col-12">
+            <label class="form-label mb-0">Irregular Heartbeat Symptom Status (Non-Diagnostic)</label>
+            <input id="hlthIrreg" class="form-control form-control-sm" placeholder="None, Palpitations, Skipped beats, Dizziness">
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" data-health-mode="manual" class="btn btn-navy btn-sm">Save Reading</button>
+          <button type="button" data-health-mode="random_normal" class="btn btn-outline-success btn-sm">Generate Random Normal Reading</button>
+          <button type="button" data-health-mode="random_abnormal" class="btn btn-outline-danger btn-sm">Generate Abnormal Reading</button>
+          <button type="button" data-health-mode="multiple" class="btn btn-outline-info btn-sm">Generate Multiple Readings (5)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="med-card p-4 h-100">
+        <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-robot text-teal me-2"></i>Synthetic Device Data (EXO-001 to EXO-004)</h6>
+        <div class="row g-2 small">
+          <div class="col-5">
+            <label class="form-label mb-0">Device</label>
+            <select id="devUidSelect" class="form-select form-select-sm">
+              {% for d in test_devices %}<option value="{{ d.device_uid }}">{{ d.device_uid }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label mb-0">Link Patient</label>
+            <select id="devPatientId" class="form-select form-select-sm testing-patient-select">
+              {% for p in all_patients %}<option value="{{ p.id }}">{{ p.patient_code or 'PAT-' ~ p.id }} — {{ p.user.full_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-3"><label class="form-label mb-0">Battery %</label><input id="devBatPct" type="number" step="0.1" class="form-control form-control-sm" value="84"></div>
+          <div class="col-3"><label class="form-label mb-0">Voltage (V)</label><input id="devBatVolt" type="number" step="0.1" class="form-control form-control-sm" value="24.6"></div>
+          <div class="col-3"><label class="form-label mb-0">Temp (°C)</label><input id="devTemp" type="number" step="0.1" class="form-control form-control-sm" value="35.8"></div>
+          <div class="col-3"><label class="form-label mb-0">Vibration (g)</label><input id="devVib" type="number" step="0.01" class="form-control form-control-sm" value="0.18"></div>
+          <div class="col-3"><label class="form-label mb-0">L. Hip (°)</label><input id="devLHip" type="number" step="0.1" class="form-control form-control-sm" value="18"></div>
+          <div class="col-3"><label class="form-label mb-0">R. Hip (°)</label><input id="devRHip" type="number" step="0.1" class="form-control form-control-sm" value="17"></div>
+          <div class="col-3"><label class="form-label mb-0">L. Knee (°)</label><input id="devLKnee" type="number" step="0.1" class="form-control form-control-sm" value="28"></div>
+          <div class="col-3"><label class="form-label mb-0">R. Knee (°)</label><input id="devRKnee" type="number" step="0.1" class="form-control form-control-sm" value="26"></div>
+          <div class="col-3"><label class="form-label mb-0">Waist Pitch</label><input id="devPitch" type="number" step="0.1" class="form-control form-control-sm" value="1.5"></div>
+          <div class="col-3"><label class="form-label mb-0">Waist Roll</label><input id="devRoll" type="number" step="0.1" class="form-control form-control-sm" value="-0.8"></div>
+          <div class="col-6"><label class="form-label mb-0">Motor Status</label><input id="devMotor" class="form-control form-control-sm" value="Standby (Monitoring Only)"></div>
+          <div class="col-6"><label class="form-label mb-0">Sensor Status</label><input id="devSensor" class="form-control form-control-sm" value="All Sensors Nominal"></div>
+          <div class="col-6">
+            <label class="form-label mb-0">Connection Status</label>
+            <select id="devConn" class="form-select form-select-sm"><option value="simulated">Simulated</option><option value="online">Online</option><option value="offline">Offline</option></select>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mt-3">
+          <button type="button" data-device-mode="manual" class="btn btn-navy btn-sm">Save Device</button>
+          <button type="button" data-device-mode="normal" class="btn btn-outline-success btn-sm">Generate Normal Device Data</button>
+          <button type="button" data-device-mode="abnormal" class="btn btn-outline-danger btn-sm">Generate Abnormal Device Data</button>
+          <button type="button" data-device-mode="low_battery" class="btn btn-outline-warning btn-sm">Simulate Low Battery</button>
+          <button type="button" data-device-mode="overheating" class="btn btn-outline-danger btn-sm">Simulate Overheating</button>
+          <button type="button" data-device-mode="motor_fault" class="btn btn-outline-danger btn-sm">Simulate Motor Fault</button>
+          <button type="button" data-device-mode="sensor_disconnect" class="btn btn-outline-info btn-sm">Simulate Sensor Disconnection</button>
+          <button type="button" data-device-mode="reset" class="btn btn-outline-secondary btn-sm">Reset Device to Normal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. EMERGENCY & PRIORITY SIMULATION -->
+<div class="med-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-triangle-exclamation text-danger me-2"></i>Emergency &amp; Priority Simulation (TEST Alerts)</h6>
+    <div class="d-flex gap-2">
+      <select id="emgPatientId" class="form-select form-select-sm testing-patient-select" style="width:auto;">
+        {% for p in all_patients %}<option value="{{ p.id }}">{{ p.patient_code or 'PAT-' ~ p.id }} — {{ p.user.full_name }}</option>{% endfor %}
+      </select>
+      <select id="emgDeviceUid" class="form-select form-select-sm" style="width:auto;">
+        {% for d in test_devices %}<option value="{{ d.device_uid }}">{{ d.device_uid }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" data-emg-kind="P0_EMERGENCY" class="btn btn-danger btn-sm fw-bold">Generate P0 Critical Emergency</button>
+    <button type="button" data-emg-kind="P1_HEALTH_WARNING" class="btn btn-warning btn-sm text-dark fw-semibold">Generate P1 Health Warning</button>
+    <button type="button" data-emg-kind="P1_DEVICE_FAULT" class="btn btn-outline-warning btn-sm">Generate P1 Device Fault</button>
+    <button type="button" data-emg-kind="P2_HEALTH" class="btn btn-outline-info btn-sm">Generate P2 Health Reading</button>
+    <button type="button" data-emg-kind="P3_MOVEMENT" class="btn btn-outline-success btn-sm">Generate P3 Movement Record</button>
+    <button type="button" data-emg-kind="P4_HISTORICAL" class="btn btn-outline-secondary btn-sm">Generate P4 Historical Record</button>
+  </div>
+  <div id="emgResultBox" class="alert alert-dark border-info mt-3 mb-0 small d-none"></div>
+</div>
+
+<!-- 7. WINS TESTING CONTROL CENTER -->
+<div class="med-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-tower-broadcast text-info me-2"></i>WINS Testing Control Center (Real Engine)</h6>
+    <span id="winsNetBadge" class="badge {% if wins_snapshot.network.connected %}badge-live{% else %}bg-danger{% endif %}">
+      {{ 'Simulated Network: ONLINE' if wins_snapshot.network.connected else 'Simulated Network: OFFLINE' }}
+    </span>
+  </div>
+
+  <div class="row g-2 text-center mb-3 small">
+    <div class="col-6 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Pending Queue</div><div id="winsPendingCount" class="fs-5 fw-bold text-info">{{ wins_snapshot.pending_count }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Acknowledged</div><div id="winsAckedCount" class="fs-5 fw-bold text-success">{{ wins_snapshot.acked_count }}</div></div></div>
+    <div class="col-4 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Failed ACKs</div><div id="winsFailedAcks" class="fs-5 fw-bold text-warning">{{ wins_snapshot.failed_acks }}</div></div></div>
+    <div class="col-4 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Retries</div><div id="winsRetryCount" class="fs-5 fw-bold text-navy">{{ wins_snapshot.retry_attempts }}</div></div></div>
+    <div class="col-4 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Dups Blocked</div><div id="winsDupsBlocked" class="fs-5 fw-bold text-teal">{{ wins_snapshot.duplicates_blocked }}</div></div></div>
+    <div class="col-12 col-md-2"><div class="p-2 bg-light rounded-3"><div class="text-muted">Last Sync</div><div id="winsLastSync" class="fw-bold" style="font-size:0.74rem;">{{ wins_snapshot.last_sync }}</div></div></div>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3 small">
+    {% for p in ['P0', 'P1', 'P2', 'P3', 'P4'] %}
+    <span class="badge badge-{{ p|lower }} px-2 py-1">{{ p }}: <span id="winsCount{{ p }}">{{ wins_snapshot.priority_counts[p] }}</span></span>
+    {% endfor %}
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" data-wins-action="generate_offline" class="btn btn-outline-info btn-sm">1. Generate Offline Records</button>
+    <button type="button" data-wins-action="disconnect" class="btn btn-outline-danger btn-sm">2. Simulate Network Disconnection</button>
+    <button type="button" data-wins-action="reconnect" class="btn btn-outline-success btn-sm">3. Simulate Network Reconnection</button>
+    <button type="button" data-wins-action="p0_during_tx" class="btn btn-danger btn-sm">4. P0 Emergency During TX</button>
+    <button type="button" data-wins-action="run_preemption" class="btn btn-warning btn-sm text-dark">5. Run Emergency Preemption</button>
+    <button type="button" data-wins-action="simulate_lost_ack" class="btn btn-outline-warning btn-sm">6. Simulate Lost ACK</button>
+    <button type="button" data-wins-action="simulate_interrupted" class="btn btn-outline-warning btn-sm">7. Simulate Interrupted TX</button>
+    <button type="button" data-wins-action="test_recovery" class="btn btn-outline-teal btn-sm border">8. Test Automatic Recovery</button>
+    <button type="button" data-wins-action="test_duplicate" class="btn btn-outline-secondary btn-sm">9. Test Duplicate Prevention</button>
+    <button type="button" data-wins-action="adaptive_sync" class="btn btn-teal btn-sm">10. Run Adaptive Synchronization</button>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-sm align-middle small mb-0">
+      <thead class="table-light"><tr><th>Priority</th><th>Record ID</th><th>Device</th><th>Type</th><th>Status</th></tr></thead>
+      <tbody id="winsQueueTbody">
+        {% for q in wins_snapshot.recent_queue %}
+        <tr>
+          <td><span class="badge badge-{{ q.priority|lower }}">{{ q.priority }}</span></td>
+          <td><code>{{ q.record_uid }}</code></td>
+          <td>{{ q.device_uid }}</td>
+          <td>{{ q.record_type }} ({{ q.payload_bytes }}B)</td>
+          <td><span class="badge bg-secondary">{{ q.status }}</span>{% if q.last_error %} <span class="text-warning">{{ q.last_error }}</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted">Queue empty.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 8. PERFORMANCE BENCHMARK & 9. SYNTHETIC CLEANUP -->
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="med-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-chart-column text-teal me-2"></i>Performance Benchmark (FIFO vs. Fixed Priority vs. WINS)</h6>
+        <a href="{{ url_for('calleton.analytics') }}" class="small text-teal text-decoration-none">Full Analytics Charts &rarr;</a>
+      </div>
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-5">
+          <label class="form-label small mb-0">Scenario</label>
+          <select id="benchScenario" class="form-select form-select-sm">
+            {% for sc in scenarios %}<option value="{{ sc }}">{{ sc|replace('_', ' ')|title }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-0">Seed</label>
+          <input id="benchSeed" type="number" class="form-control form-control-sm" value="42">
+        </div>
+        <div class="col-md-5">
+          <div class="form-check mb-1">
+            <input class="form-check-input" type="checkbox" id="benchUseQueue" checked>
+            <label class="form-check-label small" for="benchUseQueue">Use generated synthetic records</label>
+          </div>
+          <button type="button" id="runTestingBenchBtn" class="btn btn-teal btn-sm w-100">Run Benchmark</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>System</th><th>P0 Latency</th><th>P0 Success</th><th>Important %</th><th>Payload</th><th>Recovery</th><th>Loss</th><th>Dups (Created/Blocked)</th></tr></thead>
+          <tbody id="testingBenchTbody">
+            {% if latest_benchmark %}
+            {% for label, m in [('FIFO', latest_benchmark.systems.fifo), ('Fixed Priority', latest_benchmark.systems.fixed_priority), ('WINS', latest_benchmark.systems.wins)] %}
+            <tr>
+              <td class="fw-bold">{{ label }}</td>
+              <td>{{ m.emergency_avg_latency_s ~ ' s' if m.emergency_avg_latency_s is not none else 'Undelivered' }}</td>
+              <td>{{ m.emergency_success_rate_pct }}%</td>
+              <td>{{ m.important_delivery_ratio_pct }}%</td>
+              <td>{{ m.useful_payload_pct }}% ({{ m.useful_payload_bytes }} B)</td>
+              <td>{{ m.recovery_rate_pct }}%</td>
+              <td>{{ m.data_loss_pct }}%</td>
+              <td>{{ m.duplicates_created }} / {{ m.duplicates_blocked }} blocked</td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="med-card p-4 h-100 border-danger">
+      <h6 class="fw-bold text-danger mb-2"><i class="fa-solid fa-trash-can me-2"></i>Synthetic Data Cleanup</h6>
+      <p class="small text-muted mb-3">Safely clear synthetic test records only. Genuine patient profiles and real records are never removed.</p>
+      <div class="d-grid gap-2">
+        <button type="button" data-clear-scope="health" class="btn btn-outline-warning btn-sm">Clear Synthetic Health Data</button>
+        <button type="button" data-clear-scope="device" class="btn btn-outline-warning btn-sm">Clear Synthetic Device Data</button>
+        <button type="button" data-clear-scope="alerts" class="btn btn-outline-warning btn-sm">Clear Synthetic Alerts</button>
+        <button type="button" data-clear-scope="all" class="btn btn-danger btn-sm fw-semibold">Clear All Synthetic Data</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODULE 11: NETWORK MONITORING, IDENTITY & PRIVOPS TESTING -->
+<div class="row g-4 mt-1 mb-4">
+  <div class="col-lg-4">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-wifi text-teal me-2"></i>Live Network Monitor Scenarios</h6>
+      <p class="small text-muted mb-3">Simulate live browser-to-server network transitions cleanly (no hardware Wi-Fi toggling claimed).</p>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" data-net-sim="live" class="btn btn-outline-success btn-sm">Stable Connection</button>
+        <button type="button" data-net-sim="increasing_latency" class="btn btn-outline-info btn-sm">Increasing Latency</button>
+        <button type="button" data-net-sim="slow" class="btn btn-outline-warning btn-sm">Slow Warning</button>
+        <button type="button" data-net-sim="unstable" class="btn btn-outline-warning btn-sm">Unstable Warning</button>
+        <button type="button" data-net-sim="disconnected" class="btn btn-outline-danger btn-sm">Complete Disconnection</button>
+        <button type="button" data-net-sim="restored" class="btn btn-teal btn-sm fw-semibold">Restore &amp; Auto Reconnect</button>
+      </div>
+      <div id="testNetSimOut" class="small border rounded p-2 text-muted">Click a scenario above to verify live notification messages &amp; automatic WINS sync.</div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-id-card text-info me-2"></i>Patient &amp; Device ID Tests</h6>
+      <p class="small text-muted mb-2">Verify automatic unique IDs (<code>CAL-PAT-XXXX</code>, <code>CAL-DEV-XXXX</code>), lookup, and duplicate blocks.</p>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" id="testAutoPatBtn" class="btn btn-outline-info btn-sm">Auto-Create Patient ID</button>
+        <button type="button" id="testValidLookupBtn" class="btn btn-outline-success btn-sm">Search Valid ID</button>
+        <button type="button" id="testInvalidLookupBtn" class="btn btn-outline-warning btn-sm">Search Invalid ID</button>
+        <button type="button" id="testDeviceLookupBtn" class="btn btn-outline-info btn-sm">Search Device ID</button>
+      </div>
+      <div id="testIdentityOut" class="small border rounded p-2 text-muted">Ready to run unique ID &amp; search verification.</div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-shield-halved text-teal me-2"></i>PRIVOPS &amp; Access Tests</h6>
+      <p class="small text-muted mb-2">Run quick PII masking + AES-256-GCM encryption checks or inspect Doctor Access &amp; Photo Privacy Lab.</p>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" id="testQuickPrivopsBtn" class="btn btn-teal btn-sm fw-semibold">Quick PII + AES-256 Test</button>
+        <a href="{{ url_for('calleton.privops') }}#privopsLabSection" class="btn btn-outline-info btn-sm">Open Privacy Test Lab</a>
+        <a href="{{ url_for('access_portal.doctor_access') }}" class="btn btn-outline-light btn-sm">Doctor Access Portal</a>
+      </div>
+      <div id="testPrivopsQuickOut" class="small border rounded p-2 text-muted">Runs synthetic test payload (`Rahul Sharma`) cleanly without leaking keys.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/testing.js') }}"></script>
+{% endblock %}
+

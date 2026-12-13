@@ -26,6 +26,10 @@
       <input type="number" class="form-control" name="seed" value="{{ results.seed or 42 }}">
     </div>
     <div class="col-md-4">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="use_synthetic_queue" value="1" id="useSynQueueCheck" {% if results.used_synthetic_queue %}checked{% endif %}>
+        <label class="form-check-label small" for="useSynQueueCheck">Use Generated Synthetic Queue (when &ge; 3 items)</label>
+      </div>
       <button type="submit" class="btn btn-teal w-100">
         <i class="fa-solid fa-play me-1"></i>Run FIFO vs Fixed Priority vs WINS
       </button>

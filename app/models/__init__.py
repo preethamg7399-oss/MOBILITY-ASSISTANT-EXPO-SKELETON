@@ -8,7 +8,13 @@ if __name__ == "__main__":
 
 from app.models.user import User, utcnow
 from app.models.patient import Patient, caregiver_assignments
-from app.models.health import HealthRecord, InjuryRecord, Appointment
+from app.models.health import (
+    HealthRecord,
+    InjuryRecord,
+    Appointment,
+    PatientDiagnosis,
+    PatientAllergy,
+)
 from app.models.medicine import Medicine, MedicineSchedule
 from app.models.activity import ActivityRecord
 from app.models.device import Device, DeviceReading
@@ -21,6 +27,8 @@ from app.models.calleton import (
     AccessLog,
     NetworkEvent,
     SimulationRun,
+    DeviceReassignmentLog,
+    PrivopsTestReport,
 )
 
 __all__ = [
@@ -30,6 +38,8 @@ __all__ = [
     "HealthRecord",
     "InjuryRecord",
     "Appointment",
+    "PatientDiagnosis",
+    "PatientAllergy",
     "Medicine",
     "MedicineSchedule",
     "ActivityRecord",
@@ -43,6 +53,8 @@ __all__ = [
     "AccessLog",
     "NetworkEvent",
     "SimulationRun",
+    "DeviceReassignmentLog",
+    "PrivopsTestReport",
     "utcnow",
 ]
 

@@ -102,6 +102,7 @@ class TransmissionQueueItem(db.Model):
     deadline_at = db.Column(db.DateTime, nullable=True)
     selection_reason = db.Column(db.String(300), nullable=True)
     last_error = db.Column(db.String(250), nullable=True)
+    is_synthetic = db.Column(db.Boolean, nullable=False, default=False, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
     last_attempt_at = db.Column(db.DateTime, nullable=True)
     acknowledged_at = db.Column(db.DateTime, nullable=True)
@@ -142,6 +143,7 @@ class TransmissionQueueItem(db.Model):
             "chunks_sent": self.chunks_sent,
             "selection_reason": self.selection_reason,
             "last_error": self.last_error,
+            "is_synthetic": self.is_synthetic,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_attempt_at": self.last_attempt_at.isoformat() if self.last_attempt_at else None,
             "acknowledged_at": self.acknowledged_at.isoformat() if self.acknowledged_at else None,
@@ -159,6 +161,7 @@ class DeliveryAcknowledgement(db.Model):
     received_bytes = db.Column(db.Integer, nullable=False, default=0)
     chunk_count = db.Column(db.Integer, nullable=False, default=1)
     duplicate_attempts_blocked = db.Column(db.Integer, nullable=False, default=0)
+    is_synthetic = db.Column(db.Boolean, nullable=False, default=False, index=True)
     server_received_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
 
     def to_dict(self) -> dict:
@@ -216,6 +219,7 @@ class NetworkEvent(db.Model):
     record_uid = db.Column(db.String(80), nullable=True)
     details = db.Column(db.String(300), nullable=False)
     throughput_kbps = db.Column(db.Float, nullable=True)
+    is_synthetic = db.Column(db.Boolean, nullable=False, default=False, index=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
 
     def to_dict(self) -> dict:
@@ -252,6 +256,79 @@ class SimulationRun(db.Model):
             "seed": self.seed,
             "scenario_name": self.scenario_name,
             "results": self.get_results(),
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class DeviceReassignmentLog(db.Model):
+    __tablename__ = "device_reassignment_logs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    device_id = db.Column(db.Integer, db.ForeignKey("devices.id", ondelete="CASCADE"), nullable=False, index=True)
+    device_code = db.Column(db.String(40), nullable=True, index=True)
+    device_uid = db.Column(db.String(64), nullable=False, index=True)
+    from_patient_id = db.Column(db.Integer, db.ForeignKey("patients.id", ondelete="SET NULL"), nullable=True)
+    to_patient_id = db.Column(db.Integer, db.ForeignKey("patients.id", ondelete="SET NULL"), nullable=True)
+    reassigned_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason = db.Column(db.String(250), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "device_id": self.device_id,
+            "device_code": self.device_code,
+            "device_uid": self.device_uid,
+            "from_patient_id": self.from_patient_id,
+            "to_patient_id": self.to_patient_id,
+            "reassigned_by_user_id": self.reassigned_by_user_id,
+            "reason": self.reason,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class PrivopsTestReport(db.Model):
+    __tablename__ = "privops_test_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    report_uid = db.Column(db.String(60), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    input_type = db.Column(db.String(20), nullable=False)  # text | photo
+    detected_fields_json = db.Column(db.Text, nullable=False, default="[]")
+    detected_count = db.Column(db.Integer, nullable=False, default=0)
+    risk_level = db.Column(db.String(20), nullable=False, default="LOW")
+    protection_method = db.Column(db.String(80), nullable=False)
+    masked_preview = db.Column(db.Text, nullable=True)
+    ciphertext_b64 = db.Column(db.Text, nullable=True)
+    original_image_path = db.Column(db.String(260), nullable=True)
+    redacted_image_path = db.Column(db.String(260), nullable=True)
+    encrypted_file_path = db.Column(db.String(260), nullable=True)
+    encryption_status = db.Column(db.String(40), nullable=False, default="None")
+    ocr_status = db.Column(db.String(160), nullable=True)
+    is_temporary = db.Column(db.Boolean, nullable=False, default=True, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+    def get_detected_fields(self) -> list:
+        try:
+            data = json.loads(self.detected_fields_json or "[]")
+            return data if isinstance(data, list) else []
+        except ValueError:
+            return []
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "report_uid": self.report_uid,
+            "input_type": self.input_type,
+            "detected_fields": self.get_detected_fields(),
+            "detected_count": self.detected_count,
+            "risk_level": self.risk_level,
+            "protection_method": self.protection_method,
+            "masked_preview": self.masked_preview,
+            "has_ciphertext": bool(self.ciphertext_b64),
+            "encryption_status": self.encryption_status,
+            "ocr_status": self.ocr_status,
+            "is_temporary": self.is_temporary,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

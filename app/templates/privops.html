@@ -52,13 +52,14 @@
       <div class="table-responsive mb-3">
         <table class="table table-sm align-middle small mb-0">
           <thead class="table-light">
-            <tr><th>Device UID</th><th>Patient ID</th><th>Key Prefix</th><th>Last Seq #</th><th>State</th></tr>
+            <tr><th>Device ID</th><th>Hardware UID</th><th>Patient ID</th><th>Key Prefix</th><th>Last Seq #</th><th>State</th></tr>
           </thead>
           <tbody>
             {% for d in devices %}
             <tr>
+              <td><span class="badge bg-info text-dark">{{ d.device_code or ('CAL-DEV-' ~ (2000 + d.id)) }}</span></td>
               <td><code>{{ d.device_uid }}</code></td>
-              <td>{{ d.patient_id or 'Unassigned' }}</td>
+              <td>{{ d.patient.patient_code if d.patient and d.patient.patient_code else (d.patient_id or 'Unassigned') }}</td>
               <td><code>{{ d.api_key_prefix }}...</code></td>
               <td>{{ d.last_sequence_number }}</td>
               <td><span class="badge {% if d.is_active %}badge-live{% else %}bg-danger{% endif %}">{{ 'Active' if d.is_active else 'Disabled' }}</span></td>
@@ -82,41 +83,209 @@
   </div>
 </div>
 
-<!-- PATIENT ACCESS AUDIT HISTORY -->
-<div class="med-card p-4">
-  <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-clipboard-list text-teal me-2"></i>Patient Access History (PRIVOPS Audit Trail)</h6>
-  <div class="table-responsive">
-    <table class="table table-hover align-middle small mb-0">
+<!-- PRIVOPS MANUAL PRIVACY TEST LAB -->
+<div class="med-card p-4 mb-4 border-info" id="privopsLabSection">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-user-shield text-info me-2"></i>PRIVOPS Manual Privacy Test Lab</h6>
+      <div class="small text-muted">Manually enter synthetic PII or upload test photos to test PII Detection, Masking, Redaction, AES-256-GCM Encryption &amp; Authorized Decryption.</div>
+    </div>
+    <button type="button" id="privopsClearTempBtn" class="btn btn-outline-danger btn-sm">
+      <i class="fa-solid fa-trash-can me-1"></i>Clear Temporary Test Data
+    </button>
+  </div>
+
+  <div id="privopsLabFeedback" class="alert d-none small py-2 mb-3"></div>
+
+  <div class="row g-4">
+    <!-- 1. Manual Personal Information Input + Masking / AES-256-GCM Encryption -->
+    <div class="col-lg-6">
+      <div class="p-3 rounded-3 bg-light h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="small text-teal">Text PII Detection, Masking &amp; AES-256-GCM Encryption</strong>
+          <span class="badge badge-sim">Synthetic Default Sample</span>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small mb-1">Full Name</label>
+            <input type="text" id="privFullName" class="form-control form-control-sm" value="{{ default_sample.full_name }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Phone Number</label>
+            <input type="text" id="privPhone" class="form-control form-control-sm" value="{{ default_sample.phone_number }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Email Address</label>
+            <input type="text" id="privEmail" class="form-control form-control-sm" value="{{ default_sample.email }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Home Address</label>
+            <input type="text" id="privAddress" class="form-control form-control-sm" value="{{ default_sample.home_address }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Patient ID</label>
+            <input type="text" id="privPatCode" class="form-control form-control-sm" value="{{ default_sample.patient_code }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small mb-1">Date of Birth</label>
+            <input type="text" id="privDob" class="form-control form-control-sm" value="{{ default_sample.date_of_birth }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label small mb-1">Additional Custom Text</label>
+            <textarea id="privCustomText" class="form-control form-control-sm" rows="3">{{ default_sample.custom_text }}</textarea>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="button" id="privMaskOnlyBtn" class="btn btn-outline-info btn-sm">Detect &amp; Mask PII</button>
+          <button type="button" id="privEncryptBtn" class="btn btn-teal btn-sm fw-semibold">Detect, Mask &amp; Encrypt (AES-256-GCM)</button>
+          <button type="button" id="privDecryptBtn" class="btn btn-outline-warning btn-sm d-none">Authorized Decrypt Test</button>
+        </div>
+
+        <div id="privTextResultBox" class="d-none border rounded-3 p-3 small">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold">Detected Fields: <span id="privDetectedCount">0</span></span>
+            <span id="privRiskBadge" class="badge bg-danger">HIGH</span>
+          </div>
+          <div class="text-muted mb-1"><strong>Detected Entities:</strong> <span id="privDetectedList"></span></div>
+          <div class="mb-2"><strong>Masked Output (Irreversible Redaction):</strong><pre id="privMaskedPre" class="bg-dark p-2 rounded mt-1 mb-0 small text-info"></pre></div>
+          <div id="privCipherWrap" class="d-none mb-2">
+            <strong>AES-256-GCM Ciphertext (Backend Key Only):</strong>
+            <pre id="privCipherPre" class="bg-dark p-2 rounded mt-1 mb-0 small text-warning text-break" style="white-space:pre-wrap;"></pre>
+          </div>
+          <div id="privDecryptWrap" class="d-none">
+            <strong class="text-success">Authorized Decrypted Output:</strong>
+            <pre id="privDecryptPre" class="bg-dark p-2 rounded mt-1 mb-0 small text-success"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Photo Privacy Testing -->
+    <div class="col-lg-6">
+      <div class="p-3 rounded-3 bg-light h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong class="small text-info">Photo Privacy Testing (OCR / Redaction / AES-256-GCM)</strong>
+          <span class="badge bg-info text-dark">Original Untouched</span>
+        </div>
+        <form id="privPhotoForm" class="row g-2 mb-3">
+          <div class="col-12">
+            <label class="form-label small mb-1">Upload Sample Image (PNG/JPG/WEBP, max 8 MB)</label>
+            <input type="file" id="privPhotoInput" name="photo" accept="image/*" class="form-control form-control-sm" required>
+          </div>
+          <div id="privInteractiveCanvasWrap" class="col-12 d-none">
+            <div class="d-flex justify-content-between align-items-center mb-1 small">
+              <span class="text-info"><i class="fa-solid fa-vector-square me-1"></i>Drag on image to mark sensitive region(s): <strong id="privSelectedRegionCount">0</strong> box(es)</span>
+              <button type="button" id="privClearRegionsBtn" class="btn btn-outline-warning btn-sm py-0">Reset Boxes</button>
+            </div>
+            <canvas id="privRegionCanvas" class="w-100 rounded border border-info" style="max-height:220px;cursor:crosshair;background:#050b16;"></canvas>
+          </div>
+          <div class="col-3"><label class="form-label small mb-1">Fallback X (px)</label><input type="number" id="privRegX" class="form-control form-control-sm" value="20"></div>
+          <div class="col-3"><label class="form-label small mb-1">Fallback Y (px)</label><input type="number" id="privRegY" class="form-control form-control-sm" value="20"></div>
+          <div class="col-3"><label class="form-label small mb-1">Width</label><input type="number" id="privRegW" class="form-control form-control-sm" value="180"></div>
+          <div class="col-3"><label class="form-label small mb-1">Height</label><input type="number" id="privRegH" class="form-control form-control-sm" value="60"></div>
+          <div class="col-12 d-grid mt-2">
+            <button type="submit" class="btn btn-navy btn-sm fw-semibold">
+              <i class="fa-solid fa-image me-1"></i>Scan, Redact Copy &amp; Encrypt Photo
+            </button>
+          </div>
+        </form>
+
+        <div id="privPhotoResultBox" class="d-none border rounded-3 p-3 small">
+          <div class="mb-2"><strong>OCR Status:</strong> <span id="privOcrStatus" class="text-muted"></span></div>
+          <div class="mb-2"><strong>Encryption Status:</strong> <span id="privPhotoEncStatus" class="badge badge-live"></span></div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <div class="text-muted mb-1">Original Preview</div>
+              <img id="privOrigImg" class="img-fluid rounded border" style="max-height:140px;" alt="Original upload">
+            </div>
+            <div class="col-6">
+              <div class="text-muted mb-1">Redacted Copy Preview</div>
+              <img id="privRedactedImg" class="img-fluid rounded border" style="max-height:140px;" alt="Redacted output">
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <button type="button" id="privVerifyEncBtn" class="btn btn-outline-warning btn-sm py-0">Verify Encrypted Binary Unreadable</button>
+            <button type="button" id="privDecryptPhotoBtn" class="btn btn-outline-success btn-sm py-0">Test Authorized Photo Decrypt</button>
+          </div>
+          <div id="privPhotoVerifyMsg" class="small text-warning"></div>
+          <div id="privDecryptImgWrap" class="d-none mt-2">
+            <div class="text-success small mb-1">Authorized Decrypted Image Preview:</div>
+            <img id="privDecryptImg" class="img-fluid rounded border" style="max-height:140px;" alt="Decrypted image">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRIVOPS Testing Reports Table -->
+  <h6 class="fw-bold text-navy small mt-4 mb-2">PRIVOPS Testing Reports (Temporary Synthetic Tests)</h6>
+  <div class="table-responsive" style="max-height:220px;">
+    <table class="table table-sm small align-middle mb-0">
       <thead class="table-light">
-        <tr>
-          <th>Timestamp (UTC)</th>
-          <th>User</th>
-          <th>Role</th>
-          <th>Patient ID</th>
-          <th>Action</th>
-          <th>Resource</th>
-          <th>Status</th>
-        </tr>
+        <tr><th>Report ID</th><th>Type</th><th>Detected</th><th>Risk</th><th>Protection Method</th><th>Encryption Status</th><th>Time</th></tr>
       </thead>
-      <tbody>
-        {% for l in access_logs %}
+      <tbody id="privopsReportsTbody">
+        {% for rep in privops_reports %}
         <tr>
-          <td>{{ l.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
-          <td>{{ l.user_email or 'Device / Anonymous' }}</td>
-          <td class="text-uppercase">{{ l.user_role or '-' }}</td>
-          <td>{{ l.patient_id or '-' }}</td>
-          <td class="fw-semibold">{{ l.action }}</td>
-          <td><code>{{ l.resource }}</code></td>
-          <td>
-            <span class="badge {% if l.status == 'allowed' %}badge-live{% else %}bg-danger{% endif %}">{{ l.status|upper }}</span>
-          </td>
+          <td><code>{{ rep.report_uid }}</code></td>
+          <td class="text-uppercase">{{ rep.input_type }}</td>
+          <td>{{ rep.detected_count }} field(s)</td>
+          <td><span class="badge {% if rep.risk_level == 'HIGH' %}bg-danger{% elif rep.risk_level == 'MODERATE' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ rep.risk_level }}</span></td>
+          <td>{{ rep.protection_method }}</td>
+          <td>{{ rep.encryption_status }}</td>
+          <td>{{ rep.created_at.strftime('%H:%M:%S') }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-center text-muted">No access events logged yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-muted">Run a manual PII or Photo Privacy test above to generate a report.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+
+<!-- PATIENT ACCESS AUDIT HISTORY (Categorized Tabs) -->
+<div class="med-card p-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-clipboard-list text-teal me-2"></i>PRIVOPS Audit History</h6>
+    <ul class="nav nav-pills nav-sm small" role="tablist">
+      <li class="nav-item"><button class="nav-link active py-1 px-2" data-bs-toggle="pill" data-bs-target="#auditAll">All ({{ access_logs|length }})</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-2" data-bs-toggle="pill" data-bs-target="#auditDevice">Device Auth ({{ device_auth_logs|length }})</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-2" data-bs-toggle="pill" data-bs-target="#auditCrypto">Crypto / Lab ({{ crypto_logs|length }})</button></li>
+      <li class="nav-item"><button class="nav-link py-1 px-2" data-bs-toggle="pill" data-bs-target="#auditDenied">Unauthorized ({{ security_events|length }})</button></li>
+    </ul>
+  </div>
+  <div class="tab-content">
+    {% for pane_id, rows, active_pane in [('auditAll', access_logs, True), ('auditDevice', device_auth_logs, False), ('auditCrypto', crypto_logs, False), ('auditDenied', security_events, False)] %}
+    <div class="tab-pane fade {% if active_pane %}show active{% endif %}" id="{{ pane_id }}">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr><th>Timestamp (UTC)</th><th>User</th><th>Role</th><th>Patient ID</th><th>Action</th><th>Resource</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {% for l in rows %}
+            <tr>
+              <td>{{ l.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+              <td>{{ l.user_email or 'Device / Anonymous' }}</td>
+              <td class="text-uppercase">{{ l.user_role or '-' }}</td>
+              <td>{{ l.patient_id or '-' }}</td>
+              <td class="fw-semibold">{{ l.action }}</td>
+              <td><code>{{ l.resource }}</code></td>
+              <td><span class="badge {% if l.status == 'allowed' %}badge-live{% else %}bg-danger{% endif %}">{{ l.status|upper }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted">No events in this audit category yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/js/privops-lab.js"></script>
 {% endblock %}
 

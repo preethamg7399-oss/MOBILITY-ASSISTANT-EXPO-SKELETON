@@ -16,25 +16,38 @@
   <span class="small fw-semibold text-muted me-2">Registered Devices:</span>
   {% for d in all_devices %}
   <a href="{{ url_for('devices.index', device_uid=d.device_uid) }}" class="btn btn-sm {% if device and d.id == device.id %}btn-teal{% else %}btn-outline-navy{% endif %}">
-    <code>{{ d.device_uid }}</code> · {{ d.connection_status|title }}
+    <span class="badge bg-info text-dark me-1">{{ d.device_code or ('CAL-DEV-' ~ (2000 + d.id)) }}</span><code>{{ d.device_uid }}</code> · {{ d.connection_status|title }}
   </a>
   {% endfor %}
 </div>
 {% endif %}
 
 {% if not device %}
-<div class="med-card p-4 text-center">
-  <h6 class="fw-bold text-navy">No Exoskeleton Device Linked</h6>
-  <p class="small text-muted mb-0">Ask an administrator to link your exoskeleton unit in the Admin Console.</p>
+<div class="med-card p-4 mb-4" id="exoskeletonDeviceRoot" data-patient-id="{{ patient.id if patient else '' }}" data-device-uid="EXO-001" data-device-code="CAL-DEV-2001">
+  <h6 class="fw-bold text-navy mb-1">No Exoskeleton Device Linked</h6>
+  <p class="small text-muted mb-3">Ask an administrator to link a physical unit, or pair via Web Bluetooth below for offline telemetry monitoring.</p>
+  <div class="border rounded-3 p-3 bg-light">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div class="fw-bold text-navy small"><i class="fa-brands fa-bluetooth-b text-primary me-1"></i> ESP32 Bluetooth LE Connection (Offline-Capable)</div>
+      <span id="bleSupportStatus" class="badge bg-secondary">Checking...</span>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <button type="button" id="bleConnectBtn" class="btn btn-navy btn-sm"><i class="fa-brands fa-bluetooth me-1"></i>Connect via Bluetooth</button>
+      <button type="button" id="bleDisconnectBtn" class="btn btn-outline-danger btn-sm" disabled>Disconnect</button>
+    </div>
+    <div id="bleStatusMessage" class="small text-info">Click "Connect via Bluetooth" to pair directly with your exoskeleton.</div>
+  </div>
 </div>
 {% else %}
 
-<div class="row g-4 mb-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}">
+<div class="row g-4 mb-4" id="exoskeletonDeviceRoot" data-patient-id="{{ device.patient_id or '' }}" data-device-uid="{{ device.device_uid }}" data-device-code="{{ device.device_code or ('CAL-DEV-' ~ (2000 + device.id)) }}">
   <div class="col-lg-5">
     <div class="med-card p-4 h-100 text-center">
       <img src="{{ url_for('static', filename='images/exoskeleton-diagram.svg') }}" alt="Exoskeleton Schematic" class="img-fluid mb-3" style="max-height:310px;">
       <div class="small text-muted">
-        Assigned Patient: <strong>{{ device.patient.user.full_name if device.patient and device.patient.user else 'Unassigned' }}</strong><br>
+        Device ID: <span class="badge bg-info text-dark">{{ device.device_code or ('CAL-DEV-' ~ (2000 + device.id)) }}</span> · UID: <code>{{ device.device_uid }}</code><br>
+        Assigned Patient: <strong>{{ device.patient.user.full_name if device.patient and device.patient.user else 'Unassigned' }}</strong>
+        {% if device.patient %} (<span class="text-info">{{ device.patient.patient_code or ('CAL-PAT-' ~ (1000 + device.patient.id)) }}</span>){% endif %}<br>
         <strong>4 Active Actuators:</strong> Left/Right Hip &amp; Knee &middot; <strong>Ankles:</strong> Passive.
       </div>
     </div>
@@ -88,9 +101,25 @@
       <div class="border rounded-3 p-3 bg-light mb-3">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div class="fw-bold text-navy small">
-            <i class="fa-brands fa-bluetooth-b text-primary me-1"></i> Bluetooth Connection
+            <i class="fa-brands fa-bluetooth-b text-primary me-1"></i> ESP32 Bluetooth LE Connection (Offline-Capable)
           </div>
-          <span id="bleSupportStatus" class="badge bg-secondary">Checking...</span>
+          <div class="d-flex flex-wrap gap-1 align-items-center">
+            <span id="bleSourceBadge" class="badge {% if device.connection_type == 'bluetooth' %}badge-live{% else %}badge-sim{% endif %}">
+              {{ 'Real Hardware BLE' if device.connection_type == 'bluetooth' else 'Simulated Mode' }}
+            </span>
+            <span id="bleSupportStatus" class="badge bg-secondary">Checking...</span>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-2 small">
+          <div class="col-md-6">
+            <label class="form-label mb-1 text-muted">ESP32 BLE Service UUID</label>
+            <input type="text" id="bleServiceUuidInput" class="form-control form-control-sm" value="6e400001-b5a3-f393-e0a9-e50e24dcca9e">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label mb-1 text-muted">TX Notify Characteristic UUID</label>
+            <input type="text" id="bleCharUuidInput" class="form-control form-control-sm" value="6e400003-b5a3-f393-e0a9-e50e24dcca9e">
+          </div>
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -100,12 +129,19 @@
           <button type="button" id="bleDisconnectBtn" class="btn btn-outline-danger btn-sm" {% if device.connection_type != 'bluetooth' %}disabled{% endif %}>
             Disconnect
           </button>
+          <div class="form-check form-check-inline ms-2 mb-0 small">
+            <input class="form-check-input" type="checkbox" id="bleAutoReconnectChk" checked>
+            <label class="form-check-label" for="bleAutoReconnectChk">Auto-Reconnect</label>
+          </div>
         </div>
 
-        <div class="small text-muted">
-          <strong>Paired Device:</strong> <span id="blePairedDeviceLabel">{{ device.bluetooth_device_name or 'No device paired' }}</span>
+        <div class="row g-2 small text-muted">
+          <div class="col-sm-6"><strong>Registered ID:</strong> <span class="badge bg-info text-dark">{{ device.device_code or ('CAL-DEV-' ~ (2000 + device.id)) }}</span> (<code>{{ device.device_uid }}</code>)</div>
+          <div class="col-sm-6"><strong>Paired Device:</strong> <span id="blePairedDeviceLabel">{{ device.bluetooth_device_name or 'No device paired' }}</span></div>
+          <div class="col-sm-6"><strong>Last Connection:</strong> <span id="bleLastConnectedAt">{{ device.bluetooth_connected_at.strftime('%Y-%m-%d %H:%M:%S UTC') if device.bluetooth_connected_at else 'Never' }}</span></div>
+          <div class="col-sm-6"><strong>Offline BLE Queue:</strong> <span id="bleOfflineBufferCount" class="badge bg-secondary">0 buffered</span></div>
         </div>
-        <div id="bleStatusMessage" class="small text-muted mt-1">Click "Connect via Bluetooth" to pair with your exoskeleton.</div>
+        <div id="bleStatusMessage" class="small text-info mt-2">Click "Scan &amp; Connect Bluetooth" to pair directly with your ESP32 (works even offline).</div>
       </div>
 
       <!-- DEVICE FAULT SIMULATION (B4/B5/B6) -->

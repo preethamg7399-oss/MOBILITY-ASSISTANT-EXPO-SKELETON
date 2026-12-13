@@ -7,16 +7,19 @@
 <!-- OVERALL SYSTEM STATUS BANNER -->
 <div class="med-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
   <div class="d-flex align-items-center gap-3">
-    <span class="kpi-icon {% if calleton_stats.active_emergencies > 0 %}bg-danger bg-opacity-25 text-danger{% else %}bg-success bg-opacity-25 text-success{% endif %}">
-      <i class="fa-solid {% if calleton_stats.active_emergencies > 0 %}fa-triangle-exclamation{% else %}fa-shield-heart{% endif %}"></i>
+    <span
+      class="kpi-icon {% if calleton_stats.active_emergencies > 0 %}bg-danger bg-opacity-25 text-danger{% else %}bg-success bg-opacity-25 text-success{% endif %}">
+      <i
+        class="fa-solid {% if calleton_stats.active_emergencies > 0 %}fa-triangle-exclamation{% else %}fa-shield-heart{% endif %}"></i>
     </span>
     <div>
       <div class="small text-muted text-uppercase fw-semibold" style="letter-spacing:0.6px;">Overall System Status</div>
       <div class="fw-bold text-navy fs-6">
         {% if calleton_stats.active_emergencies > 0 %}
-          <span class="text-danger">Emergency Priority Active ({{ calleton_stats.active_emergencies }} Pending Remote P0)</span>
+        <span class="text-danger">Emergency Priority Active ({{ calleton_stats.active_emergencies }} Pending Remote
+          P0)</span>
         {% else %}
-          <span class="text-success">Operational · Offline-First WINS Buffer Ready</span>
+        <span class="text-success">Operational · Offline-First WINS Buffer Ready</span>
         {% endif %}
         <span class="badge badge-sim ms-2">Simulated Telemetry Labeled</span>
       </div>
@@ -65,7 +68,9 @@
   <div class="col-6 col-md-4 col-xl-2">
     <div class="med-card p-3 h-100">
       <div class="small text-muted">Active Emergencies</div>
-      <div class="fs-3 fw-bold {% if calleton_stats.active_emergencies > 0 %}text-danger{% else %}text-success{% endif %}">{{ calleton_stats.active_emergencies }}</div>
+      <div
+        class="fs-3 fw-bold {% if calleton_stats.active_emergencies > 0 %}text-danger{% else %}text-success{% endif %}">
+        {{ calleton_stats.active_emergencies }}</div>
       <div class="small text-muted">P0 Alerts</div>
     </div>
   </div>
@@ -75,6 +80,71 @@
       <div class="fs-3 fw-bold text-info">{{ calleton_stats.pending_records }}</div>
       <div class="small text-muted">WINS Queue</div>
     </div>
+  </div>
+</div>
+
+<!-- LIVE WINS NETWORK MONITOR, BLUETOOTH, PRIVOPS & P0-P4 STATUS CARD -->
+<div class="med-card p-3 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-wifi text-teal me-2"></i>WINS Network Monitor, Bluetooth, PRIVOPS &amp; Sync Status</h6>
+    <div class="d-flex gap-2 small">
+      <a href="{{ url_for('access_portal.doctor_access') }}" class="text-info text-decoration-none">Doctor Patient &amp; Device Lookup &rarr;</a>
+      <a href="{{ url_for('pwa.offline_console') }}" class="text-teal text-decoration-none">Offline Console &rarr;</a>
+    </div>
+  </div>
+  <div class="row g-2 small mb-2">
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">Internet / Backend</div>
+        <div id="dashNetCondition" class="fw-bold text-success">CONNECTED</div>
+        <div class="text-muted" style="font-size:0.72rem;"><span id="dashNetInternetState">Checking</span> · <span id="dashNetBackendState">--</span></div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">Latency / Last OK</div>
+        <div id="dashNetLatency" class="fw-bold text-info">-- ms</div>
+        <div class="text-muted" style="font-size:0.72rem;" id="dashNetLastOk">--</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">Bluetooth Status</div>
+        <div class="fw-bold {% if calleton_stats.bluetooth_type == 'bluetooth' %}text-success{% else %}text-warning{% endif %}">
+          {{ 'Hardware BLE' if calleton_stats.bluetooth_type == 'bluetooth' else calleton_stats.bluetooth_type|title }}
+        </div>
+        <div class="text-muted" style="font-size:0.72rem;">{{ calleton_stats.bluetooth_device_code or 'No device' }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">WINS P0–P4 Queue</div>
+        <div class="fw-bold">{{ calleton_stats.pending_records }} Pending / {{ calleton_stats.acked_records }} ACKed</div>
+        <div style="font-size:0.68rem;">
+          {% for pk, pv in calleton_stats.prio_summary.items() %}
+          <span class="badge badge-{{ pk|lower }}">{{ pk }}:{{ pv }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">Last Sync / Reconnect</div>
+        <div id="dashNetReconnected" class="fw-bold">{{ calleton_stats.last_ack_time }}</div>
+        <div class="text-muted" style="font-size:0.72rem;" id="dashNetSyncStatus">Ready</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="p-2 rounded bg-light">
+        <div class="text-muted">PRIVOPS Security</div>
+        <div class="fw-bold text-teal">AES-256-GCM Active</div>
+        <div class="text-muted" style="font-size:0.72rem;">{{ calleton_stats.privops_audit_count }} audits ({{ calleton_stats.privops_denied_count }} blocked)</div>
+      </div>
+    </div>
+  </div>
+  <div class="border-top pt-2 mt-2">
+    <div class="small fw-semibold text-muted mb-1">Recent Network Connection History:</div>
+    <div id="dashNetHistoryList"><div class="small text-muted">Monitoring live connectivity transitions...</div></div>
   </div>
 </div>
 
@@ -94,35 +164,44 @@
   <div class="col-lg-8">
     <div class="med-card p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-heart-pulse text-danger me-2"></i>Active Patient Vitals — {{ patient.user.full_name }} (ID #{{ patient.id }})</h6>
-        <a href="{{ url_for('health.index') }}" class="small text-teal text-decoration-none">Patient Monitoring &rarr;</a>
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-heart-pulse text-danger me-2"></i>Active Patient Vitals
+          — {{ patient.user.full_name }} <span class="badge bg-info text-dark ms-1">{{ patient.patient_code or
+            ('CAL-PAT-' ~ (1000 + patient.id)) }}</span></h6>
+        <a href="{{ url_for('health.index') }}" class="small text-teal text-decoration-none">Patient Monitoring
+          &rarr;</a>
       </div>
       <div class="row g-3">
         <div class="col-6 col-md-4">
           <div class="p-3 rounded-3 bg-light">
             <div class="small text-muted">Heart Rate</div>
-            <div class="fs-4 fw-bold text-navy">{{ vitals.heart_rate.value_primary|round(0)|int ~ ' BPM' if vitals.heart_rate else '--' }}</div>
-            {% if vitals.heart_rate and vitals.heart_rate.is_simulated %}<span class="badge badge-sim">Simulated</span>{% endif %}
+            <div class="fs-4 fw-bold text-navy">{{ vitals.heart_rate.value_primary|round(0)|int ~ ' BPM' if
+              vitals.heart_rate else '--' }}</div>
+            {% if vitals.heart_rate and vitals.heart_rate.is_simulated %}<span
+              class="badge badge-sim">Simulated</span>{% endif %}
           </div>
         </div>
         <div class="col-6 col-md-4">
           <div class="p-3 rounded-3 bg-light">
             <div class="small text-muted">SpO2</div>
-            <div class="fs-4 fw-bold text-info">{{ vitals.spo2.value_primary|round(1) ~ '%' if vitals.spo2 else '--' }}</div>
+            <div class="fs-4 fw-bold text-info">{{ vitals.spo2.value_primary|round(1) ~ '%' if vitals.spo2 else '--' }}
+            </div>
             {% if vitals.spo2 and vitals.spo2.is_simulated %}<span class="badge badge-sim">Simulated</span>{% endif %}
           </div>
         </div>
         <div class="col-6 col-md-4">
           <div class="p-3 rounded-3 bg-light">
             <div class="small text-muted">Body Temperature</div>
-            <div class="fs-4 fw-bold text-success">{{ vitals.temperature.value_primary|round(1) ~ ' °' ~ (vitals.temperature.unit or 'C') if vitals.temperature else '--' }}</div>
-            {% if vitals.temperature and vitals.temperature.is_simulated %}<span class="badge badge-sim">Simulated</span>{% endif %}
+            <div class="fs-4 fw-bold text-success">{{ vitals.temperature.value_primary|round(1) ~ ' °' ~
+              (vitals.temperature.unit or 'C') if vitals.temperature else '--' }}</div>
+            {% if vitals.temperature and vitals.temperature.is_simulated %}<span
+              class="badge badge-sim">Simulated</span>{% endif %}
           </div>
         </div>
         <div class="col-6 col-md-4">
           <div class="p-3 rounded-3 bg-light">
             <div class="small text-muted">Blood Pressure</div>
-            <div class="fs-5 fw-bold text-navy">{{ (vitals.blood_pressure.value_primary|round(0)|int ~ '/' ~ vitals.blood_pressure.value_secondary|round(0)|int ~ ' mmHg') if vitals.blood_pressure else '--' }}</div>
+            <div class="fs-5 fw-bold text-navy">{{ (vitals.blood_pressure.value_primary|round(0)|int ~ '/' ~
+              vitals.blood_pressure.value_secondary|round(0)|int ~ ' mmHg') if vitals.blood_pressure else '--' }}</div>
           </div>
         </div>
         <div class="col-6 col-md-4">
@@ -150,16 +229,21 @@
       {% if device %}
       <div class="d-flex justify-content-between align-items-center mb-2">
         <code>{{ device.device_uid }}</code>
-        <span class="badge {% if device.connection_status == 'online' %}badge-live{% elif device.connection_status == 'offline' %}bg-secondary{% else %}badge-sim{% endif %}">
+        <span
+          class="badge {% if device.connection_status == 'online' %}badge-live{% elif device.connection_status == 'offline' %}bg-secondary{% else %}badge-sim{% endif %}">
           {{ device.connection_status|title }} ({{ device.connection_type|upper }})
         </span>
       </div>
-      <div class="small text-muted mb-2">Battery: <strong class="text-navy">{{ device.battery_percentage|round(0)|int if device.battery_percentage else '--' }}%</strong> · Temp: <strong class="text-navy">{{ device.temperature_c|round(1) if device.temperature_c else '--' }} °C</strong></div>
+      <div class="small text-muted mb-2">Battery: <strong class="text-navy">{{ device.battery_percentage|round(0)|int if
+          device.battery_percentage else '--' }}%</strong> · Temp: <strong class="text-navy">{{
+          device.temperature_c|round(1) if device.temperature_c else '--' }} °C</strong></div>
       <div class="progress mb-3" style="height:8px;">
         <div class="progress-bar bg-teal-gradient" style="width: {{ device.battery_percentage or 0 }}%;"></div>
       </div>
       <div class="small text-muted mb-3">
-        <div><strong>Fault Status:</strong> <span class="{% if device.fault_status != 'Normal' %}text-danger{% else %}text-success{% endif %}">{{ device.fault_status }}</span></div>
+        <div><strong>Fault Status:</strong> <span
+            class="{% if device.fault_status != 'Normal' %}text-danger{% else %}text-success{% endif %}">{{
+            device.fault_status }}</span></div>
         <div><strong>Motor Status:</strong> {{ device.motor_status }}</div>
       </div>
       <a href="{{ url_for('devices.index') }}" class="btn btn-outline-info btn-sm w-100">
@@ -199,8 +283,10 @@
   <div class="col-lg-6">
     <div class="med-card p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-tower-broadcast text-info me-2"></i>Recent WINS Network Activity</h6>
-        <a href="{{ url_for('calleton.wins_dashboard') }}" class="small text-teal text-decoration-none">Open WINS &rarr;</a>
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-tower-broadcast text-info me-2"></i>Recent WINS Network
+          Activity</h6>
+        <a href="{{ url_for('calleton.wins_dashboard') }}" class="small text-teal text-decoration-none">Open WINS
+          &rarr;</a>
       </div>
       {% for ev in calleton_stats.recent_network_events %}
       <div class="border-bottom py-2 small">
@@ -219,12 +305,15 @@
   <div class="col-lg-6">
     <div class="med-card p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-bell text-warning me-2"></i>Recent Alerts &amp; Notifications</h6>
-        <a href="{{ url_for('notifications.index') }}" class="small text-teal text-decoration-none">All Alerts &rarr;</a>
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-bell text-warning me-2"></i>Recent Alerts &amp;
+          Notifications</h6>
+        <a href="{{ url_for('notifications.index') }}" class="small text-teal text-decoration-none">All Alerts
+          &rarr;</a>
       </div>
       {% for n in notifications %}
       <div class="d-flex align-items-start gap-2 border-bottom py-2 small">
-        <span class="badge mt-1 {% if n.severity == 'critical' %}bg-danger{% elif n.severity == 'warning' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+        <span
+          class="badge mt-1 {% if n.severity == 'critical' %}bg-danger{% elif n.severity == 'warning' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
           {{ n.category|title }}
         </span>
         <div class="flex-grow-1">
@@ -245,8 +334,9 @@
 {% block scripts_extra %}
 {% if patient %}
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-  const data = {{ chart_data | tojson }};
+  document.addEventListener("DOMContentLoaded", () => {
+    const data = {{ chart_data | tojson
+  }};
   MobilityCharts.renderLineChart("dashHrChart", data.hr_labels, [{
     label: "Heart Rate (BPM)",
     data: data.hr_values,

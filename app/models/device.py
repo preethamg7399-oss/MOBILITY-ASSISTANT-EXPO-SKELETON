@@ -9,6 +9,7 @@ class Device(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     device_uid = db.Column(db.String(64), unique=True, nullable=False, index=True)  # e.g., EXO-001
+    device_code = db.Column(db.String(40), unique=True, nullable=True, index=True)  # e.g., CAL-DEV-2001
     name = db.Column(db.String(140), nullable=False, default="AUTO EXPO CALLETON EXOSKELETON")
     patient_id = db.Column(db.Integer, db.ForeignKey("patients.id", ondelete="SET NULL"), nullable=True, index=True)
     api_key_hash = db.Column(db.String(128), nullable=False)
@@ -50,10 +51,31 @@ class Device(db.Model):
             return False
         return secrets.compare_digest(self.api_key_hash, self.hash_api_key(raw_key))
 
+    @classmethod
+    def generate_next_device_code(cls) -> str:
+        """Generate a unique permanent CAL-DEV-XXXX device ID starting from 2001."""
+        max_num = 2000
+        existing = db.session.query(cls.device_code).filter(cls.device_code.like("CAL-DEV-%")).all()
+        for (code,) in existing:
+            if not code:
+                continue
+            try:
+                num = int(code.split("CAL-DEV-")[-1])
+                if num > max_num:
+                    max_num = num
+            except ValueError:
+                continue
+        candidate = f"CAL-DEV-{max_num + 1}"
+        while cls.query.filter_by(device_code=candidate).first() is not None:
+            max_num += 1
+            candidate = f"CAL-DEV-{max_num + 1}"
+        return candidate
+
     def to_dict(self) -> dict:
         return {
             "id": self.id,
             "device_uid": self.device_uid,
+            "device_code": self.device_code or f"CAL-DEV-{2000 + self.id}",
             "name": self.name,
             "patient_id": self.patient_id,
             "api_key_prefix": self.api_key_prefix,

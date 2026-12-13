@@ -80,6 +80,7 @@ def trigger_local_emergency(
         record_uid=alert_uid,
         deadline_seconds=10,
         fingerprint=alert.fingerprint if severity != "P0" else None,
+        is_synthetic=is_simulated,
     )
     return alert
 
@@ -124,6 +125,7 @@ def validate_and_process_vital(
             priority="P1",
             payload={"event": "sensor_disconnect", "parameter": parameter_type},
             fingerprint=f"{dev_uid}:disconnect:{parameter_type}",
+            is_synthetic=is_simulated,
         )
         return {"valid": False, "status": "sensor_disconnected", "reason": f"{parameter_type} sensor disconnected"}
 
@@ -232,6 +234,7 @@ def validate_and_process_vital(
             "is_simulated": is_simulated,
         },
         deadline_seconds=120,
+        is_synthetic=is_simulated,
     )
 
     return {
@@ -295,6 +298,7 @@ def evaluate_device_health_and_faults(
             priority="P1",
             payload={"event_type": "low_battery", "battery_percentage": device.battery_percentage},
             fingerprint=f"{device.device_uid}:low_battery",
+            is_synthetic=is_simulated,
         )
 
     if device.temperature_c is not None and device.temperature_c >= 48.0:

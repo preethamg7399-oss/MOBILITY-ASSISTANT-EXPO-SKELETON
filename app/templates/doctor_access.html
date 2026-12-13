@@ -1,0 +1,411 @@
+{% extends "base.html" %}
+{% block title %}Doctor Patient &amp; Device Access – CALLETON{% endblock %}
+{% block page_heading %}Doctor Patient &amp; Device Record Access{% endblock %}
+{% block page_subheading %}PRIVOPS-Authorized Lookup by Permanent Patient ID (CAL-PAT-XXXX) &amp; Device ID (CAL-DEV-XXXX){% endblock %}
+
+{% block content %}
+<!-- SEARCH PANELS -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-user-doctor text-teal me-2"></i>Doctor Patient Record Access</h6>
+        <span id="doctorAccessOfflinePill" class="badge badge-live">Online PRIVOPS</span>
+      </div>
+      <p class="small text-muted mb-3">Validated by <strong>PRIVOPS</strong> role &amp; patient assignment. Offline searches use encrypted IndexedDB dossiers gated by expiring offline authorization grants.</p>
+      <form method="GET" action="{{ url_for('access_portal.doctor_access') }}" id="doctorPatientSearchForm" class="d-flex gap-2">
+        <input type="text" name="patient_id" id="doctorPatientSearchInput" class="form-control" value="{{ patient_query }}" placeholder="Enter Patient ID (e.g., CAL-PAT-1001)" required>
+        <button type="submit" class="btn btn-teal fw-semibold text-nowrap">
+          <i class="fa-solid fa-magnifying-glass me-1"></i>Search Patient
+        </button>
+      </form>
+      {% if accessible_patients %}
+      <div class="mt-2 small text-muted">
+        Authorized IDs:
+        {% for p in accessible_patients[:6] %}
+        <a href="{{ url_for('access_portal.doctor_access', patient_id=p.patient_code or ('CAL-PAT-' ~ (1000 + p.id))) }}" class="badge bg-light border text-info text-decoration-none me-1">
+          {{ p.patient_code or ('CAL-PAT-' ~ (1000 + p.id)) }}
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-2"><i class="fa-solid fa-microchip text-info me-2"></i>Device Information Access</h6>
+      <p class="small text-muted mb-3">Look up exoskeleton telemetry, faults, WINS communication logs, and device authentication state.</p>
+      <form method="GET" action="{{ url_for('access_portal.doctor_access') }}" class="d-flex gap-2">
+        <input type="text" name="device_id" class="form-control" value="{{ device_query }}" placeholder="Enter Device ID (e.g., CAL-DEV-2001 or EXO-001)" required>
+        <button type="submit" class="btn btn-navy fw-semibold text-nowrap">
+          <i class="fa-solid fa-magnifying-glass me-1"></i>Search Device
+        </button>
+      </form>
+      <div class="mt-2 small text-muted">
+        Try: <a href="{{ url_for('access_portal.doctor_access', device_id='CAL-DEV-2001') }}" class="badge bg-light border text-info text-decoration-none">CAL-DEV-2001</a>
+        <a href="{{ url_for('access_portal.doctor_access', device_id='CAL-DEV-2002') }}" class="badge bg-light border text-info text-decoration-none">CAL-DEV-2002</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Offline Cached Doctor Search Result Container (rendered client-side when server unreachable) -->
+<div id="offlineDoctorDossierContainer" class="d-none mb-4"></div>
+
+{% if access_error %}
+<div class="alert alert-danger border-danger fw-semibold mb-4" role="alert">
+  <i class="fa-solid fa-shield-halved me-2"></i>{{ access_error }}
+</div>
+{% endif %}
+
+{% if patient_dossier %}
+{% set p = patient_dossier.patient %}
+<!-- A. PATIENT PROFILE -->
+<div class="med-card p-4 mb-4 border-info">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <span class="badge bg-info text-dark fw-bold me-2">{{ p.patient_code or ('CAL-PAT-' ~ (1000 + p.id)) }}</span>
+      <span class="badge {% if p.is_synthetic %}badge-sim{% else %}badge-live{% endif %}">{{ 'Synthetic Test Patient' if p.is_synthetic else 'Genuine Patient' }}</span>
+      <h5 class="fw-bold text-navy mt-1 mb-0">{{ p.user.full_name if p.user else 'Patient #' ~ p.id }}</h5>
+    </div>
+    <span class="badge badge-live"><i class="fa-solid fa-check me-1"></i>PRIVOPS Authorized</span>
+  </div>
+  <div class="row g-3 small">
+    <div class="col-md-3"><span class="text-muted d-block">Date of Birth / Age / Gender</span><strong>{{ p.user.date_of_birth if p.user and p.user.date_of_birth else 'DOB Not Recorded' }} · Age: {{ p.age or 'Not specified' }} · {{ p.gender or 'Not specified' }}</strong></div>
+    <div class="col-md-3"><span class="text-muted d-block">Contact Information</span><strong>{{ p.user.phone_number if p.user and p.user.phone_number else 'No record available' }}</strong><br>{{ p.user.email if p.user else '-' }}</div>
+    <div class="col-md-3"><span class="text-muted d-block">Emergency Contact</span><strong>{{ p.user.emergency_contact if p.user and p.user.emergency_contact else 'No record available' }}</strong></div>
+    <div class="col-md-3"><span class="text-muted d-block">Assigned Clinicians</span>
+      <strong>{{ p.physician_name or 'Not specified' }}</strong>
+      {% if p.caregivers %}<div class="text-info">{% for c in p.caregivers %}{{ c.full_name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    </div>
+    <div class="col-12">
+      <span class="text-muted me-2">Assigned Devices:</span>
+      {% for d in patient_dossier.devices %}
+      <a href="{{ url_for('access_portal.doctor_access', device_id=d.device_code or d.device_uid) }}" class="badge bg-light border text-info text-decoration-none me-1">
+        {{ d.device_code or d.device_uid }} ({{ d.device_uid }})
+      </a>
+      {% else %}
+      <span class="text-muted">No record available</span>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- B. DISEASE INFORMATION (Conditions, Diagnoses, Hospitalizations, Injuries, Allergies) -->
+<div class="med-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-stethoscope text-info me-2"></i>B. Disease Information, Diagnoses, Allergies &amp; Medical History</h6>
+    {% if current_user.role in ('admin', 'doctor', 'caregiver') %}
+    <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="collapse" data-bs-target="#addClinicalNoteCollapse">
+      <i class="fa-solid fa-plus me-1"></i>Add Diagnosis / Allergy
+    </button>
+    {% endif %}
+  </div>
+
+  {% if current_user.role in ('admin', 'doctor', 'caregiver') %}
+  <div class="collapse mb-3" id="addClinicalNoteCollapse">
+    <div class="row g-3 bg-light p-3 rounded-3">
+      <form method="POST" action="{{ url_for('access_portal.doctor_access') }}" class="col-md-7 row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_diagnosis">
+        <input type="hidden" name="target_patient_id" value="{{ p.id }}">
+        <div class="col-sm-6"><label class="form-label small mb-1">Disease / Diagnosis Name</label><input type="text" name="disease_name" class="form-control form-control-sm" required></div>
+        <div class="col-sm-3"><label class="form-label small mb-1">Type</label><select name="condition_type" class="form-select form-select-sm"><option value="diagnosis">Diagnosis</option><option value="chronic">Chronic</option><option value="disease">Disease</option></select></div>
+        <div class="col-sm-3"><label class="form-label small mb-1">Date</label><input type="date" name="diagnosis_date" class="form-control form-control-sm"></div>
+        <div class="col-sm-6"><label class="form-label small mb-1">Treatment Summary</label><input type="text" name="treatment_summary" class="form-control form-control-sm"></div>
+        <div class="col-sm-6"><label class="form-label small mb-1">Hospitalization Info</label><input type="text" name="hospitalization_info" class="form-control form-control-sm"></div>
+        <div class="col-12"><button type="submit" class="btn btn-teal btn-sm">Save Diagnosis</button></div>
+      </form>
+      <form method="POST" action="{{ url_for('access_portal.doctor_access') }}" class="col-md-5 row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_allergy">
+        <input type="hidden" name="target_patient_id" value="{{ p.id }}">
+        <div class="col-sm-6"><label class="form-label small mb-1">Allergen</label><input type="text" name="allergen" class="form-control form-control-sm" required></div>
+        <div class="col-sm-6"><label class="form-label small mb-1">Severity</label><select name="severity" class="form-select form-select-sm"><option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe</option></select></div>
+        <div class="col-sm-12"><label class="form-label small mb-1">Reaction</label><input type="text" name="reaction" class="form-control form-control-sm" required></div>
+        <div class="col-12"><button type="submit" class="btn btn-outline-warning btn-sm">Save Allergy</button></div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4 small">
+    <div class="col-lg-6">
+      <div class="fw-semibold text-teal mb-2">Diseases, Chronic Conditions &amp; Diagnoses ({{ patient_dossier.diagnoses|length }})</div>
+      {% for dx in patient_dossier.diagnoses %}
+      <div class="border rounded p-2 mb-2 bg-light">
+        <div class="d-flex justify-content-between">
+          <strong>{{ dx.disease_name }}</strong>
+          <span class="badge {% if dx.status == 'active' %}bg-warning text-dark{% else %}badge-live{% endif %}">{{ dx.condition_type|title }} · {{ dx.status|title }}</span>
+        </div>
+        <div class="text-muted">Date: {{ dx.diagnosis_date or 'No record available' }} · Severity: {{ dx.severity|title }} · Clinician: {{ dx.diagnosed_by or 'N/A' }}</div>
+        <div><strong>Treatment:</strong> {{ dx.treatment_summary or 'No record available' }}</div>
+        <div><strong>Hospitalization:</strong> {{ dx.hospitalization_info or 'No record available' }}</div>
+      </div>
+      {% else %}
+      <div class="text-muted border rounded p-2 mb-2">No record available for diseases or diagnoses.</div>
+      {% endfor %}
+
+      <div class="fw-semibold text-warning mt-3 mb-2">Allergies ({{ patient_dossier.allergies|length }})</div>
+      {% for al in patient_dossier.allergies %}
+      <div class="border-bottom py-1"><span class="badge bg-danger me-1">{{ al.severity|upper }}</span> <strong>{{ al.allergen }}</strong> — {{ al.reaction }}</div>
+      {% else %}
+      <div class="text-muted">No record available for allergies.</div>
+      {% endfor %}
+    </div>
+
+    <div class="col-lg-6">
+      <div class="fw-semibold text-info mb-2">Injuries &amp; Rehabilitation History ({{ patient_dossier.injuries|length }})</div>
+      {% for inj in patient_dossier.injuries %}
+      <div class="border rounded p-2 mb-2 bg-light">
+        <strong>{{ inj.title }}</strong> <span class="text-muted">({{ inj.injury_date }})</span>
+        <div>{{ inj.description }}</div>
+        <div class="text-muted"><strong>Treatment:</strong> {{ inj.treatment_info or 'No record available' }}</div>
+        <div class="text-muted"><strong>Medical History Notes:</strong> {{ inj.medical_history or 'No record available' }}</div>
+      </div>
+      {% else %}
+      <div class="text-muted border rounded p-2">No record available for injuries or rehabilitation history.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- C. MEDICATIONS & D. HEALTH MONITORING -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-pills text-teal me-2"></i>C. Medications, History &amp; Reminders</h6>
+      {% for m in patient_dossier.medicines %}
+      <div class="border rounded p-2 mb-2 small bg-light">
+        <div class="d-flex justify-content-between">
+          <strong>{{ m.name }}</strong>
+          <span class="badge {% if m.is_active %}badge-live{% else %}bg-secondary{% endif %}">{{ 'Active' if m.is_active else 'Past' }}</span>
+        </div>
+        <div>Dosage: <strong>{{ m.dosage }}</strong> · Frequency: {{ m.frequency }} · Time: {{ m.scheduled_time }}</div>
+        <div class="text-muted">Dates: {{ m.start_date or '?' }} to {{ m.end_date or 'Ongoing' }} · {{ m.food_instructions or 'Standard' }}</div>
+      </div>
+      {% else %}
+      <div class="small text-muted mb-3">No record available for prescribed medications.</div>
+      {% endfor %}
+
+      <div class="small fw-semibold text-info mt-3 mb-1">Recent Medication Reminder Status ({{ patient_dossier.schedules|length }})</div>
+      <div class="table-responsive" style="max-height:170px;">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>Medicine</th><th>Scheduled</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for s in patient_dossier.schedules[:8] %}
+            <tr>
+              <td>{{ s.medicine.name if s.medicine else 'Med #' ~ s.medicine_id }}</td>
+              <td>{{ s.scheduled_datetime.strftime('%Y-%m-%d %H:%M') if s.scheduled_datetime else '-' }}</td>
+              <td><span class="badge {% if s.status == 'taken' %}badge-live{% elif s.status == 'missed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ s.status|upper }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted">No record available</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-heart-pulse text-danger me-2"></i>D. Health Monitoring &amp; Trends</h6>
+      <div class="row g-2 mb-3">
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">Heart Rate</div><div class="fw-bold">{% if patient_dossier.vitals.heart_rate %}{{ patient_dossier.vitals.heart_rate.value_primary|round(0)|int }} BPM{% else %}No record available{% endif %}</div></div></div>
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">SpO2</div><div class="fw-bold">{% if patient_dossier.vitals.spo2 %}{{ patient_dossier.vitals.spo2.value_primary|round(1) }}%{% else %}No record available{% endif %}</div></div></div>
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">Blood Pressure</div><div class="fw-bold">{% if patient_dossier.vitals.blood_pressure %}{{ patient_dossier.vitals.blood_pressure.value_primary|round(0)|int }}/{{ patient_dossier.vitals.blood_pressure.value_secondary|round(0)|int }} mmHg{% else %}No record available{% endif %}</div></div></div>
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">Body Temperature</div><div class="fw-bold">{% if patient_dossier.vitals.temperature %}{{ patient_dossier.vitals.temperature.value_primary|round(1) }} °{{ patient_dossier.vitals.temperature.unit or 'C' }}{% else %}No record available{% endif %}</div></div></div>
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">Fasting Glucose</div><div class="fw-bold">{% if patient_dossier.vitals.glucose_fasting %}{{ patient_dossier.vitals.glucose_fasting.value_primary|round(0)|int }} mg/dL{% else %}No record available{% endif %}</div></div></div>
+        <div class="col-6"><div class="p-2 rounded bg-light small"><div class="text-muted">Post-Meal Glucose</div><div class="fw-bold">{% if patient_dossier.vitals.glucose_post %}{{ patient_dossier.vitals.glucose_post.value_primary|round(0)|int }} mg/dL{% else %}No record available{% endif %}</div></div></div>
+      </div>
+      <div class="chart-container mb-3" style="height:150px;"><canvas id="doctorPatientHrChart"></canvas></div>
+      <div class="table-responsive" style="max-height:140px;">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>Parameter</th><th>Value</th><th>Timestamp</th><th>Source</th></tr></thead>
+          <tbody>
+            {% for r in patient_dossier.health_history[:8] %}
+            <tr>
+              <td>{{ r.parameter_type|replace('_', ' ')|title }}</td>
+              <td>{{ r.value_primary }}{% if r.value_secondary is not none %}/{{ r.value_secondary }}{% endif %} {{ r.unit or '' }}</td>
+              <td>{{ r.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ 'Simulated' if r.is_simulated else r.source }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted">No record available</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- E. MOBILITY & WINS + F. MEDICAL TIMELINE -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-tower-broadcast text-info me-2"></i>E. Mobility, Devices &amp; WINS Communication</h6>
+      <div class="row g-2 mb-3 small">
+        <div class="col-4"><div class="p-2 rounded bg-light"><div class="text-muted">Activity</div><strong>{{ patient_dossier.activity_summary.current_activity|title }}</strong></div></div>
+        <div class="col-4"><div class="p-2 rounded bg-light"><div class="text-muted">Today Steps</div><strong>{{ patient_dossier.activity_summary.daily_steps }}</strong></div></div>
+        <div class="col-4"><div class="p-2 rounded bg-light"><div class="text-muted">Walk Duration</div><strong>{{ patient_dossier.activity_summary.walking_minutes }} min</strong></div></div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 mb-2 small">
+        <span class="badge bg-warning text-dark">Pending: {{ patient_dossier.wins.pending|length }}</span>
+        <span class="badge badge-live">ACKed: {{ patient_dossier.wins.acked|length }}</span>
+        <span class="badge bg-danger">Interrupted/Retry: {{ patient_dossier.wins.interrupted|length }}</span>
+      </div>
+      <div class="table-responsive" style="max-height:190px;">
+        <table class="table table-sm small align-middle mb-0">
+          <thead class="table-light"><tr><th>Prio</th><th>Record ID</th><th>Type</th><th>Status</th><th>Retries</th></tr></thead>
+          <tbody>
+            {% for q in patient_dossier.wins.all[:10] %}
+            <tr>
+              <td><span class="badge badge-{{ q.priority|lower }}">{{ q.priority }}</span></td>
+              <td><code>{{ q.record_uid }}</code></td>
+              <td>{{ q.record_type }}</td>
+              <td><span class="badge bg-secondary">{{ q.status }}</span></td>
+              <td>{{ q.retry_count }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted">No record available</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="med-card p-4 h-100">
+      <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-timeline text-teal me-2"></i>F. Chronological Medical Timeline</h6>
+      <div class="table-responsive" style="max-height:290px;">
+        <table class="table table-sm small align-middle mb-0">
+          <thead class="table-light"><tr><th>Time</th><th>Category</th><th>Event</th></tr></thead>
+          <tbody>
+            {% for ev in patient_dossier.medical_timeline %}
+            <tr>
+              <td class="text-nowrap text-muted">{{ ev.timestamp }}</td>
+              <td><span class="badge bg-light border text-info">{{ ev.category }}</span></td>
+              <td><strong>{{ ev.title }}</strong><div class="text-muted">{{ ev.details }}</div></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted text-center">No record available</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if device_dossier %}
+{% set d = device_dossier.device %}
+<!-- DEVICE INFORMATION ACCESS DOSSIER -->
+<div class="med-card p-4 mb-4 border-teal">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <span class="badge bg-info text-dark fw-bold me-2">{{ d.device_code or ('CAL-DEV-' ~ (2000 + d.id)) }}</span>
+      <span class="badge bg-light border text-light me-2">{{ d.device_uid }}</span>
+      <h5 class="fw-bold text-navy mt-1 mb-0">{{ d.name }}</h5>
+    </div>
+    <span class="badge {% if d.is_active %}badge-live{% else %}bg-danger{% endif %}">Auth Token: {{ d.api_key_prefix }}... ({{ 'Active' if d.is_active else 'Disabled' }})</span>
+  </div>
+
+  <div class="row g-3 small mb-4">
+    <div class="col-md-3"><span class="text-muted d-block">Assigned Patient ID</span>
+      {% if d.patient %}
+      <a href="{{ url_for('access_portal.doctor_access', patient_id=d.patient.patient_code or ('CAL-PAT-' ~ (1000 + d.patient.id))) }}" class="fw-bold text-info text-decoration-none">
+        {{ d.patient.patient_code or ('CAL-PAT-' ~ (1000 + d.patient.id)) }} ({{ d.patient.user.full_name if d.patient.user else '' }})
+      </a>
+      {% else %}<strong>Unassigned</strong>{% endif %}
+    </div>
+    <div class="col-md-3"><span class="text-muted d-block">Connection / Battery</span><strong>{{ d.connection_status }} ({{ d.connection_type }})</strong> · {{ d.battery_percentage|round(1) if d.battery_percentage else '--' }}%</div>
+    <div class="col-md-3"><span class="text-muted d-block">Motor / Fault Status</span><strong>{{ d.motor_status }}</strong><br>{{ d.fault_status }}</div>
+    <div class="col-md-3"><span class="text-muted d-block">Auth Replay Seq #</span><strong>Last Seq: {{ d.last_sequence_number }}</strong> (SHA-256 Auth Token)</div>
+  </div>
+
+  {% if current_user.role in ('admin', 'doctor') %}
+  <form method="POST" action="{{ url_for('access_portal.doctor_access') }}" class="row g-2 align-items-end bg-light p-3 rounded-3 mb-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="reassign_device">
+    <input type="hidden" name="dev_db_id" value="{{ d.id }}">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Reassign Device to Patient</label>
+      <select name="new_patient_id" class="form-select form-select-sm">
+        <option value="">-- Unassigned --</option>
+        {% for ap in all_assignable_patients %}
+        <option value="{{ ap.id }}" {% if d.patient_id == ap.id %}selected{% endif %}>{{ ap.patient_code or ('CAL-PAT-' ~ (1000 + ap.id)) }} — {{ ap.user.full_name if ap.user else '' }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Reassignment Reason</label>
+      <input type="text" name="reason" class="form-control form-control-sm" placeholder="e.g., Clinical unit allocation">
+    </div>
+    <div class="col-md-3 d-grid">
+      <button type="submit" class="btn btn-teal btn-sm fw-semibold">Reassign Device Safely</button>
+    </div>
+  </form>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <h6 class="fw-bold text-navy small mb-2">Recent Telemetry History ({{ device_dossier.telemetry|length }})</h6>
+      <div class="table-responsive" style="max-height:200px;">
+        <table class="table table-sm small mb-0">
+          <thead class="table-light"><tr><th>Type</th><th>Value</th><th>Mode</th><th>Time</th></tr></thead>
+          <tbody>
+            {% for r in device_dossier.telemetry[:10] %}
+            <tr><td>{{ r.reading_type }}</td><td>{{ r.value }} {{ r.unit }}</td><td>{{ 'Simulated' if r.is_simulated else 'Sensor' }}</td><td>{{ r.recorded_at.strftime('%H:%M:%S') }}</td></tr>
+            {% else %}<tr><td colspan="4" class="text-muted">No record available</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <h6 class="fw-bold text-navy small mb-2">Device Fault &amp; Reassignment History</h6>
+      {% for fl in device_dossier.faults[:5] %}
+      <div class="border-bottom py-1 small"><span class="badge bg-warning text-dark me-1">{{ fl.event_type }}</span> {{ fl.description }}</div>
+      {% endfor %}
+      {% for rh in device_dossier.reassignments[:5] %}
+      <div class="border-bottom py-1 small"><span class="badge bg-info text-dark me-1">Reassigned</span> From PAT #{{ rh.from_patient_id or 'None' }} &rarr; PAT #{{ rh.to_patient_id or 'None' }} ({{ rh.reason }})</div>
+      {% endfor %}
+      {% if not device_dossier.faults and not device_dossier.reassignments %}
+      <div class="small text-muted">No record available.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/doctor-offline.js') }}"></script>
+{% if patient_dossier and patient_dossier.hr_chart['series'] %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const ctx = document.getElementById("doctorPatientHrChart");
+  if (!ctx || typeof Chart === "undefined") return;
+  new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: {{ patient_dossier.hr_chart['labels']|tojson }},
+      datasets: [{
+        label: "Heart Rate (BPM)",
+        data: {{ patient_dossier.hr_chart['series']|tojson }},
+        borderColor: "#38bdf8",
+        backgroundColor: "rgba(56, 189, 248, 0.14)",
+        tension: 0.35,
+        fill: true
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

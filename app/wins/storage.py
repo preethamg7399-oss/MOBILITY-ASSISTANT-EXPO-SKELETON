@@ -27,6 +27,7 @@ def enqueue_record(
     chunk_size_bytes: int = 128,
     max_capacity: int = DEFAULT_MAX_QUEUE_CAPACITY,
     fingerprint: str | None = None,
+    is_synthetic: bool = False,
 ) -> tuple[TransmissionQueueItem | None, bool]:
     """
     Persist a record locally in SQLite `transmission_queue` for offline-first delivery.
@@ -83,6 +84,7 @@ def enqueue_record(
         chunks_total=chunks_total,
         chunks_sent=0,
         deadline_at=deadline_at,
+        is_synthetic=bool(is_synthetic),
         created_at=now,
     )
     db.session.add(item)

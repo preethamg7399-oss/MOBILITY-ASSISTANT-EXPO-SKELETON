@@ -26,6 +26,7 @@ class WinsServerReceiver:
         priority: str,
         received_bytes: int,
         chunk_count: int = 1,
+        is_synthetic: bool = False,
     ) -> dict:
         existing = DeliveryAcknowledgement.query.filter_by(record_uid=record_uid).first()
         if existing:
@@ -47,6 +48,7 @@ class WinsServerReceiver:
             received_bytes=received_bytes,
             chunk_count=chunk_count,
             duplicate_attempts_blocked=0,
+            is_synthetic=bool(is_synthetic),
             server_received_at=now,
         )
         db.session.add(ack_row)
@@ -241,6 +243,7 @@ class WinsEngine:
                             priority=item.priority,
                             received_bytes=item.payload_bytes,
                             chunk_count=item.chunks_total,
+                            is_synthetic=item.is_synthetic,
                         )
                         if ack_res["duplicate_blocked"]:
                             stats["duplicates_blocked"] += 1

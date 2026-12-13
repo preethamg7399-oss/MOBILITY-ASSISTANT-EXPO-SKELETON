@@ -104,10 +104,10 @@ By default, the web server starts at `http://127.0.0.1:5000`, initializes the da
 ### Demo Evaluation Accounts
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| Doctor | `doctor@calleton.demo` | `Doctor@123` |
-| Patient | `patient@calleton.demo` | `Patient@123` |
-| Caregiver | `caregiver@calleton.demo` | `Caregiver@123` |
-| Admin | `admin@calleton.demo` | `Admin@123` |
+| Doctor | `dr.vikram.rao@calleton-rehab.org` | `C@ll3t0n!DrV#94Rx` |
+| Patient | `aarav.sharma@calleton-rehab.org` | `C@ll3t0n!PtA#72Km` |
+| Caregiver | `priya.nair@calleton-rehab.org` | `C@ll3t0n!CgP#58Qw` |
+| Admin | `sysadmin.ops@calleton-rehab.org` | `C@ll3t0n!AdS#86Tz` |
 
 ### Step 4: Run Automated Tests
 ```bash
@@ -196,3 +196,58 @@ On the **Exoskeleton Device** page (`/devices`), users on Chrome or Edge (`http:
 - **TX Notify Characteristic UUID:** `6e400003-b5a3-f393-e0a9-e50e24dcca9e` (monitoring-only notifications; no motor-write characteristics)
 - **Standard BLE Services Supported:** Battery Service (`0x180F`) and Heart Rate Service (`0x180D`)
 - **Backend Endpoints:** `POST /api/device/bluetooth/status` and `POST /api/device/bluetooth/telemetry`
+
+---
+
+## 7. Synthetic Data & Testing Mode (`/testing`)
+
+Open **Synthetic Data & Testing** (`/testing`) in the sidebar to run controlled, clearly flagged synthetic testing (`DEMO MODE – All generated patient and sensor readings are synthetic and must not be used for medical decisions.`):
+
+- **Mode 1 – Manual Data Entry:**
+  - **Patient CRUD:** Create, update, view, and safely delete synthetic patients (`is_synthetic=True`, unique `patient_code`); genuine patients are strictly protected from modification/deletion via testing controls.
+  - **Synthetic Health Vitals:** Enter manual or random normal/abnormal/multiple synthetic readings (Heart Rate, SpO2, BP, Temp, Fasting & Post-Meal Glucose, and non-diagnostic irregular heartbeat symptom logs) queued into WINS.
+  - **Synthetic Device Telemetry & Faults:** Control `EXO-001` through `EXO-004` with manual values or presets (`Normal`, `Abnormal`, `Low Battery`, `Overheating`, `Motor Fault`, `Sensor Disconnection`, `Reset to Normal`).
+  - **Priority & Emergency Simulation:** Trigger `P0`–`P4` test records and inspect exact record IDs, priority ranks, and delivery states.
+- **Mode 2 – Automatic Generator & WINS Controls:**
+  - Bounded synthetic batch generator (`10`, `50`, `100`, or `500` max records per run) across `Mixed`, `Health Vitals`, `Device Telemetry`, or `Activity` data.
+  - **10 Live WINS Testing Controls:** Generate Offline Records, Network Disconnect/Reconnect, P0 During Transmission, Run Emergency Preemption, Simulate Lost ACK, Simulate Interrupted TX, Test Automatic Recovery, Test Duplicate Prevention, and Run Adaptive Sync.
+  - **Benchmark & Safe Cleanup:** Trigger FIFO vs Fixed Priority vs WINS benchmarks directly on generated synthetic queues (`/analytics` & `/testing`) and safely wipe synthetic health, device, alert, or all synthetic data while preserving genuine user/patient records.
+
+### Testing Mode API Endpoints
+- `GET /testing` — Synthetic Data & Testing Control Center page
+- `GET, POST /api/testing/patients` & `PUT, DELETE /api/testing/patients/<patient_id>` — Synthetic patient management
+- `POST /api/testing/health` — Manual & random synthetic health reading generation
+- `POST /api/testing/device` — Multi-device telemetry & fault simulation (`EXO-001`..`EXO-004`)
+- `POST /api/testing/emergency` — `P0`–`P4` priority/test emergency event creation
+- `POST /api/testing/generate-batch` — Bounded (`<= 500`) synthetic record generator
+- `GET /api/testing/wins-state` & `POST /api/testing/wins-action` — Live WINS queue telemetry and 10 simulation controls
+- `POST /api/testing/benchmark` — Reproducible FIFO vs Fixed Priority vs WINS benchmark run
+- `POST /api/testing/clear` — Scoped synthetic-only database cleanup (`health`, `device`, `alerts`, `all`)
+
+---
+
+## 8. Android PWA Offline Operation & Testing Guide
+
+CALLETON includes full Progressive Web App (PWA) & IndexedDB offline support (`calleton_offline_v1`) so Android Chrome users can open the installed app, record synthetic vitals, and trigger local P0 emergencies even when Wi-Fi, mobile data, and the Flask server are completely offline.
+
+### Added PWA Endpoints & Assets
+- `GET /manifest.json` — Web App Manifest (`standalone`, `192x192` & `512x512` PNG icons, shortcuts)
+- `GET /service-worker.js` — Root-scoped Service Worker (`Service-Worker-Allowed: /`) caching app shell, styles, scripts, icons, and visited dashboards with network-first + `/offline` fallback
+- `GET /offline` — Dedicated Offline Operations Console & Emergency Page powered by IndexedDB
+- `GET /api/offline/ping` — Lightweight connectivity reachability probe (`Cache-Control: no-store`)
+- `GET /api/offline/bootstrap` — Authorized patient/device/latest-vitals cache snapshot for IndexedDB
+- `POST /api/offline/sync` — WINS-ordered batched ACK endpoint (`P0` first, `P1–P4` after), preserving original phone timestamps, preventing duplicates by `record_uid`, and never overwriting genuine patient data with synthetic test entries
+
+### Technical Limitations (Android & Browsers)
+- **HTTPS / Secure Context Required for PWA & Service Worker:** Android Chrome only enables Service Worker registration, `beforeinstallprompt`, and Notifications over **HTTPS** (e.g., Render/deployed domain) or `http://localhost` / `http://127.0.0.1`. Accessing a laptop over plain HTTP LAN IP (`http://192.168.x.x:5000`) will not register a Service Worker unless served via HTTPS or forwarded over USB with ADB (`adb reverse tcp:5000 tcp:5000` -> `http://localhost:5000`).
+- **Background Sync Availability:** Not all Android browsers/WebViews fire Background Sync (`SyncManager`) reliably when killed; CALLETON therefore triggers foreground WINS P0-first synchronization immediately when connectivity restores, page becomes visible, app reopens, or **Sync Now** is tapped.
+- **No Remote Alerts While Offline:** Local P0 emergencies store immediately in IndexedDB and fire local browser warnings/notifications when permitted, **but caregivers/doctors cannot receive remote alerts until network connectivity returns and server ACK confirmation succeeds**.
+
+### Step-by-Step Android Offline Test Procedure
+1. Open CALLETON in Chrome on Android over HTTPS (or `http://localhost:5000` via `adb reverse tcp:5000 tcp:5000`), sign in, and install to Home Screen (**Install App**).
+2. Open the installed app once while connected and visit **Offline PWA & Sync** (`/offline`) -> tap **Download Patient Cache**.
+3. Turn OFF **Wi-Fi** and **Mobile Data** completely (or shut down the laptop server).
+4. Close and reopen the installed CALLETON app icon -> verify it launches offline with the **Offline** badge active.
+5. Enter synthetic readings -> click **Save Offline to Phone DB**, then click **TRIGGER P0 EMERGENCY**.
+6. Force-close and reopen the app again while still offline -> confirm Pending Sync count, readings, and P0 emergency remain intact in IndexedDB.
+7. Restore connectivity -> verify **P0 emergency transfers before P1–P4** and pending items clear only after receiving server ACKs.

@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}Offline Console &amp; Emergency – CALLETON{% endblock %}
+{% block page_heading %}Android Offline Operations &amp; WINS Sync{% endblock %}
+{% block page_subheading %}IndexedDB Local Persistence · P0-First Emergency Queue · Zero-Network Ready{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0" id="offlineConsoleRoot">
+  <!-- Top Connection & Actions Strip -->
+  <div class="med-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span id="offlinePageNetPill" class="badge bg-secondary px-3 py-2">Checking Server...</span>
+      <span id="offlinePagePendingPill" class="badge bg-warning text-dark px-3 py-2">Pending Queue: 0</span>
+      <span class="small text-muted" id="offlineLastSyncLabel">Last Sync: Never</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" id="offlineCheckConnBtn" class="btn btn-outline-light btn-sm">
+        <i class="fa-solid fa-rotate me-1"></i>Probe Connection
+      </button>
+      <button type="button" id="offlineBootstrapBtn" class="btn btn-outline-info btn-sm">
+        <i class="fa-solid fa-cloud-arrow-down me-1"></i>Download Patient Cache
+      </button>
+      <button type="button" id="offlineSyncNowBtn" class="btn btn-teal btn-sm fw-semibold">
+        <i class="fa-solid fa-paper-plane me-1"></i>Sync Now (P0 First)
+      </button>
+    </div>
+  </div>
+
+  <!-- Local Feedback Alert -->
+  <div id="offlineFeedbackBox" class="alert d-none py-2 small mb-3"></div>
+
+  <!-- Honest Offline Safety Notice -->
+  <div class="disclaimer-banner mb-3">
+    <i class="fa-solid fa-circle-info me-2 text-info"></i>
+    <strong>Offline Architecture Notice:</strong> Readings and emergencies entered here save directly to your phone's <strong>IndexedDB</strong> (`calleton_offline_v1`) and survive app restarts with mobile data &amp; Wi-Fi completely OFF.
+    <strong>While disconnected, caregivers/doctors do NOT receive remote alerts</strong> until connectivity returns and the server acknowledges each record.
+  </div>
+
+  <!-- OFFLINE EMERGENCY ACTION CARD -->
+  <div class="med-card p-3 p-md-4 mb-4 border-danger" style="border-width: 2px;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h6 class="fw-bold text-danger mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>Local Offline P0 Emergency Trigger</h6>
+        <div class="small text-muted">Saves immediately on phone, triggers local warning/notification if permitted, and jumps to the front of WINS P0 queue on reconnect.</div>
+      </div>
+      <button type="button" id="offlineEnableNotifBtn" class="btn btn-outline-warning btn-sm">
+        <i class="fa-solid fa-bell me-1"></i>Enable Phone Notifications
+      </button>
+    </div>
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small fw-semibold">Patient</label>
+        <select id="offlineEmgPatient" class="form-select offline-patient-select"></select>
+      </div>
+      <div class="col-12 col-md-5">
+        <label class="form-label small fw-semibold">Emergency Note (Optional)</label>
+        <input type="text" id="offlineEmgNote" class="form-control" placeholder="e.g., Fall detected / Severe dizziness [TEST]">
+      </div>
+      <div class="col-12 col-md-3 d-grid">
+        <button type="button" id="triggerOfflineEmergencyBtn" class="btn btn-danger fw-bold py-2">
+          <i class="fa-solid fa-tower-broadcast me-1"></i>TRIGGER P0 EMERGENCY
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <!-- OFFLINE SYNTHETIC ENTRY FORM -->
+    <div class="col-12 col-lg-6">
+      <div class="med-card p-3 p-md-4 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-flask text-warning me-2"></i>Offline Synthetic Data Entry</h6>
+          <span class="badge badge-sim">DEMO / SYNTHETIC ONLY</span>
+        </div>
+        <form id="offlineReadingForm" class="row g-2">
+          <div class="col-12 col-sm-6">
+            <label class="form-label small fw-semibold">Patient (Cached Offline)</label>
+            <select id="offlinePatientSelect" class="form-select offline-patient-select"></select>
+          </div>
+          <div class="col-12 col-sm-6">
+            <label class="form-label small fw-semibold">Exoskeleton Device</label>
+            <select id="offlineDeviceSelect" class="form-select">
+              <option value="EXO-001">EXO-001</option>
+              <option value="EXO-002">EXO-002</option>
+              <option value="EXO-003">EXO-003</option>
+              <option value="EXO-004">EXO-004</option>
+              <option value="PHONE-PWA">PHONE-PWA</option>
+            </select>
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">Heart Rate (BPM)</label>
+            <input type="number" id="offHr" class="form-control" value="78" min="25" max="240" required>
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">SpO2 (%)</label>
+            <input type="number" step="0.1" id="offSpo2" class="form-control" value="98.0" min="50" max="100" required>
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">Temp (°C)</label>
+            <input type="number" step="0.1" id="offTemp" class="form-control" value="36.7" min="30" max="43">
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">BP Systolic</label>
+            <input type="number" id="offSys" class="form-control" value="120" min="60" max="240">
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">BP Diastolic</label>
+            <input type="number" id="offDia" class="form-control" value="78" min="40" max="150">
+          </div>
+          <div class="col-6 col-sm-4">
+            <label class="form-label small fw-semibold">Battery (%)</label>
+            <input type="number" step="0.1" id="offBattery" class="form-control" value="84.0" min="0" max="100">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">WINS Priority</label>
+            <select id="offPriority" class="form-select">
+              <option value="P2" selected>P2 – Health Reading</option>
+              <option value="P1">P1 – Serious Warning / Device Fault</option>
+              <option value="P3">P3 – Recent Movement</option>
+              <option value="P4">P4 – Historical Record</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Notes</label>
+            <input type="text" id="offNotes" class="form-control" value="Offline Android test entry">
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2 mt-3">
+            <button type="button" id="offFillNormalBtn" class="btn btn-outline-success btn-sm">Random Normal</button>
+            <button type="button" id="offFillAbnormalBtn" class="btn btn-outline-warning btn-sm">Random Abnormal</button>
+            <button type="submit" class="btn btn-teal fw-semibold ms-auto">
+              <i class="fa-solid fa-floppy-disk me-1"></i>Save Offline to Phone DB
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- PENDING WINS QUEUE ON PHONE -->
+    <div class="col-12 col-lg-6">
+      <div class="med-card p-3 p-md-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-layer-group text-info me-2"></i>Phone WINS Pending Queue (P0 → P4)</h6>
+          <div class="d-flex gap-1" id="offlinePrioCountsBar">
+            <span class="badge badge-p0">P0:0</span>
+            <span class="badge badge-p1">P1:0</span>
+            <span class="badge badge-p2">P2:0</span>
+            <span class="badge badge-p3">P3:0</span>
+            <span class="badge badge-p4">P4:0</span>
+          </div>
+        </div>
+        <div class="table-responsive" style="max-height: 290px;">
+          <table class="table table-sm align-middle small mb-0">
+            <thead class="table-light">
+              <tr><th>Prio</th><th>Record ID</th><th>Type</th><th>Timestamp</th><th>State</th></tr>
+            </thead>
+            <tbody id="offlineQueueTbody">
+              <tr><td colspan="5" class="text-center text-muted">Loading IndexedDB...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CACHED PATIENT HEALTH & LOCAL EMERGENCIES -->
+  <div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+      <div class="med-card p-3 p-md-4 h-100">
+        <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-heart-pulse text-teal me-2"></i>Local Emergencies (IndexedDB)</h6>
+        <div class="table-responsive" style="max-height: 250px;">
+          <table class="table table-sm align-middle small mb-0">
+            <thead class="table-light"><tr><th>Severity</th><th>Message</th><th>Sync Status</th><th>Time</th></tr></thead>
+            <tbody id="offlineEmergenciesTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-lg-6">
+      <div class="med-card p-3 p-md-4 h-100">
+        <h6 class="fw-bold text-navy mb-3"><i class="fa-solid fa-database text-info me-2"></i>Cached &amp; Offline Patient Readings</h6>
+        <div class="table-responsive" style="max-height: 250px;">
+          <table class="table table-sm align-middle small mb-0">
+            <thead class="table-light"><tr><th>Record ID</th><th>Summary</th><th>Tag</th><th>Sync</th></tr></thead>
+            <tbody id="offlineHealthTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANDROID OFFLINE TEST PROCEDURE -->
+  <div class="med-card p-3 p-md-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h6 class="fw-bold text-navy mb-0"><i class="fa-solid fa-mobile-screen-button text-teal me-2"></i>Android Offline Test Mode Procedure</h6>
+      <button type="button" id="offlineClearSyntheticBtn" class="btn btn-outline-danger btn-sm">Clear Phone Synthetic Cache</button>
+    </div>
+    <ol class="small text-muted mb-0 ps-3" style="line-height: 1.7;">
+      <li>Open CALLETON over HTTPS (or localhost / ADB port-forwarded `http://127.0.0.1:5000`) in Chrome on Android, sign in, and tap <strong>Install App / Add to Home Screen</strong>.</li>
+      <li>Open the installed app once while connected and tap <strong>Download Patient Cache</strong> so Service Worker + IndexedDB store the offline shell and authorized patients.</li>
+      <li>Completely turn OFF <strong>Wi-Fi</strong> and <strong>Mobile Data</strong> (or stop the Flask laptop server).</li>
+      <li>Close and reopen the installed CALLETON PWA icon on Android — confirm it opens cleanly in Offline Mode with the top <strong>Offline</strong> badge active.</li>
+      <li>Enter synthetic patient vitals above and click <strong>Save Offline to Phone DB</strong>, then tap <strong>TRIGGER P0 EMERGENCY</strong>.</li>
+      <li>Force-close and restart the installed app again while still offline — verify your pending count, health readings, and P0 emergency remain intact in IndexedDB.</li>
+      <li>Restore Wi-Fi / Mobile Data and reconnect to the Flask server — observe <strong>P0 Emergency syncs first</strong> in small batches and records disappear from the pending queue only after server ACKs return.</li>
+    </ol>
+  </div>
+</div>
+{% endblock %}
+
+{% block public_content %}
+<div class="bg-navy-gradient min-vh-100 py-3 px-2 px-md-4">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+      <div class="d-flex align-items-center gap-2">
+        <img src="/static/images/logo.svg" alt="CALLETON Logo" width="36" height="36">
+        <div>
+          <div class="fw-bold text-white">CALLETON Offline PWA Console</div>
+          <div class="small text-info">Standalone IndexedDB · Emergency &amp; WINS Queue</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <span id="globalConnectivityBadge" class="badge bg-danger px-2 py-1">Offline</span>
+        <a href="/login" class="btn btn-outline-light btn-sm">Sign In</a>
+      </div>
+    </div>
+    <div id="globalOfflineEmergencyBanner" class="alert alert-danger border-danger fw-semibold d-none mb-3" role="alert">
+      <i class="fa-solid fa-triangle-exclamation me-2"></i><span id="globalOfflineEmergencyText"></span>
+    </div>
+    {{ self.content() }}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/js/offline-page.js"></script>
+{% endblock %}
+

@@ -1,9 +1,10 @@
 from datetime import datetime, time, timedelta
-from flask import Blueprint, render_template, redirect, url_for, flash
-from flask_login import login_required, current_user
+from flask import Blueprint, render_template, redirect, url_for, flash, request
+from flask_login import login_required, current_user, login_user
 from app.extensions import db
-from app.forms import ProfileForm
+from app.forms import ProfileForm, ChangeEmailForm, ChangePasswordForm, validate_password_strength
 from app.models import (
+    User,
     HealthRecord,
     MedicineSchedule,
     Appointment,
@@ -12,6 +13,8 @@ from app.models import (
     Patient,
     EmergencyAlert,
     TransmissionQueueItem,
+    DeliveryAcknowledgement,
+    AccessLog,
     NetworkEvent,
     utcnow,
 )
@@ -31,6 +34,32 @@ def _latest_vital(patient_id: int, param_type: str):
     )
 
 
+def _build_calleton_dashboard_stats():
+    all_devices = Device.query.all()
+    connected_cnt = sum(1 for d in all_devices if d.connection_status == "online")
+    ble_dev = next((d for d in all_devices if d.connection_type == "bluetooth"), all_devices[0] if all_devices else None)
+    pending_items = TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").all()
+    prio_summary = {f"P{r}": sum(1 for i in pending_items if i.priority_rank == r) for r in range(5)}
+    last_ack = DeliveryAcknowledgement.query.order_by(DeliveryAcknowledgement.server_received_at.desc()).first()
+    return {
+        "total_patients": Patient.query.count(),
+        "total_devices": len(all_devices),
+        "connected_devices": connected_cnt,
+        "offline_devices": len(all_devices) - connected_cnt,
+        "active_emergencies": EmergencyAlert.query.filter_by(remote_delivery_status="pending").count(),
+        "pending_records": len(pending_items),
+        "acked_records": TransmissionQueueItem.query.filter_by(status="acknowledged").count(),
+        "prio_summary": prio_summary,
+        "last_ack_time": last_ack.server_received_at.strftime("%Y-%m-%d %H:%M UTC") if last_ack else "None yet",
+        "bluetooth_device_code": (ble_dev.device_code or f"CAL-DEV-{2000 + ble_dev.id}") if ble_dev else None,
+        "bluetooth_device_name": ble_dev.bluetooth_device_name if ble_dev else None,
+        "bluetooth_type": ble_dev.connection_type if ble_dev else "none",
+        "privops_audit_count": AccessLog.query.count(),
+        "privops_denied_count": AccessLog.query.filter_by(status="denied").count(),
+        "recent_network_events": NetworkEvent.query.order_by(NetworkEvent.created_at.desc()).limit(5).all(),
+    }
+
+
 @dashboard_bp.route("/dashboard")
 @login_required
 def index():
@@ -38,17 +67,7 @@ def index():
     accessible_patients = get_accessible_patients(current_user)
 
     if not patient:
-        all_devices = Device.query.all()
-        connected_cnt = sum(1 for d in all_devices if d.connection_status == "online")
-        calleton_stats = {
-            "total_patients": Patient.query.count(),
-            "total_devices": len(all_devices),
-            "connected_devices": connected_cnt,
-            "offline_devices": len(all_devices) - connected_cnt,
-            "active_emergencies": EmergencyAlert.query.filter_by(remote_delivery_status="pending").count(),
-            "pending_records": TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").count(),
-            "recent_network_events": NetworkEvent.query.order_by(NetworkEvent.created_at.desc()).limit(5).all(),
-        }
+        calleton_stats = _build_calleton_dashboard_stats()
         return render_template(
             "dashboard.html",
             patient=None,
@@ -142,17 +161,7 @@ def index():
         "activity_steps": activity_summary["weekly"]["steps_series"],
     }
 
-    all_devices = Device.query.all()
-    connected_cnt = sum(1 for d in all_devices if d.connection_status == "online")
-    calleton_stats = {
-        "total_patients": Patient.query.count(),
-        "total_devices": len(all_devices),
-        "connected_devices": connected_cnt,
-        "offline_devices": len(all_devices) - connected_cnt,
-        "active_emergencies": EmergencyAlert.query.filter_by(remote_delivery_status="pending").count(),
-        "pending_records": TransmissionQueueItem.query.filter(TransmissionQueueItem.status != "acknowledged").count(),
-        "recent_network_events": NetworkEvent.query.order_by(NetworkEvent.created_at.desc()).limit(5).all(),
-    }
+    calleton_stats = _build_calleton_dashboard_stats()
 
     log_access(
         user=current_user,
@@ -182,6 +191,8 @@ def index():
 def profile():
     patient = resolve_active_patient(current_user)
     accessible_patients = get_accessible_patients(current_user)
+    security_action = request.form.get("security_action") if request.method == "POST" else None
+
     form = ProfileForm(
         full_name=current_user.full_name,
         phone_number=current_user.phone_number,
@@ -194,8 +205,132 @@ def profile():
         physician_name=patient.physician_name if patient else "",
         physician_contact=patient.physician_contact if patient else "",
     )
+    email_form = ChangeEmailForm(prefix="email")
+    pw_form = ChangePasswordForm(prefix="pw")
 
-    if form.validate_on_submit():
+    if request.method == "POST" and security_action == "change_email":
+        if not email_form.validate_on_submit():
+            flash("Please provide a valid new email address and your current password.", "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        if not current_user.check_password(email_form.current_password.data):
+            log_access(current_user, "change_email_denied", f"user:{current_user.id}", "denied", details="Incorrect current password")
+            flash("Current password is incorrect. Email was not changed.", "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        new_email = email_form.new_email.data.strip().lower()
+        if new_email == current_user.email.lower():
+            flash("The new email matches your current email address.", "warning")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        duplicate = User.query.filter(User.email == new_email, User.id != current_user.id).first()
+        if duplicate:
+            log_access(current_user, "change_email_duplicate", f"user:{current_user.id}", "denied", details="Duplicate email rejected")
+            flash("That email address is already registered to another account.", "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        user_obj = db.session.get(User, current_user.id)
+        user_obj.email = new_email
+        db.session.commit()
+        login_user(user_obj)
+        log_access(user_obj, "change_email", f"user:{user_obj.id}", "allowed", details=f"Updated login email to {new_email}")
+        flash(f"Login email updated to {new_email}. Please use it on your next sign-in.", "success")
+        return redirect(url_for("dashboard.profile"))
+
+    if request.method == "POST" and security_action == "change_password":
+        if not pw_form.validate_on_submit():
+            flash("Password update failed. Ensure new passwords match and all fields are valid.", "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        if not current_user.check_password(pw_form.current_password.data):
+            log_access(current_user, "change_password_denied", f"user:{current_user.id}", "denied", details="Incorrect current password")
+            flash("Current password is incorrect. Password was not changed.", "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        strength_err = validate_password_strength(pw_form.new_password.data)
+        if strength_err:
+            flash(strength_err, "danger")
+            return (
+                render_template(
+                    "profile.html",
+                    form=form,
+                    email_form=email_form,
+                    pw_form=pw_form,
+                    patient=patient,
+                    accessible_patients=accessible_patients,
+                ),
+                400,
+            )
+
+        user_obj = db.session.get(User, current_user.id)
+        user_obj.set_password(pw_form.new_password.data)
+        db.session.commit()
+        login_user(user_obj)
+        log_access(user_obj, "change_password", f"user:{user_obj.id}", "allowed", details="Password rotated by account owner")
+        flash("Password updated securely. Your new password is now active.", "success")
+        return redirect(url_for("dashboard.profile"))
+
+    if request.method == "POST" and form.validate_on_submit():
         current_user.full_name = form.full_name.data.strip()
         current_user.phone_number = (form.phone_number.data or "").strip()
         current_user.emergency_contact = (form.emergency_contact.data or "").strip()
@@ -216,6 +351,8 @@ def profile():
     return render_template(
         "profile.html",
         form=form,
+        email_form=email_form,
+        pw_form=pw_form,
         patient=patient,
         accessible_patients=accessible_patients,
     )
